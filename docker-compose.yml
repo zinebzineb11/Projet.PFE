@@ -1,0 +1,42 @@
+# Docker Compose pour Orange PFE Chatbot
+
+services:
+  # Service Redis pour la gestion des sessions
+  redis:
+    image: redis:7-alpine
+    container_name: orange-pfe-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  # Service Backend (Chatbot API)
+  backend:
+    build: .
+    container_name: orange-pfe-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    command: python src/integration/api.py
+    restart: unless-stopped
+
+  # Service Frontend (Admin Dashboard)
+  dashboard:
+    build: .
+    container_name: orange-pfe-dashboard
+    ports:
+      - "8501:8501"
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    command: streamlit run src/dashboard/app.py --server.address=0.0.0.0
+    restart: unless-stopped
+
+  # Note : Les données sont partagées entre les deux services via le volume local

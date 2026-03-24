@@ -1,0 +1,296 @@
+================================================================================
+CONTEXTE PROJET - ASSISTANT IA MAX IT (ORANGE MAROC) - PFE
+================================================================================
+
+Je travaille sur un Projet de Fin d'Études en partenariat avec Orange Maroc.
+L'objectif est de développer un chatbot intelligent intégré à "Max it",
+la super-app mobile d'Orange Maroc (recharge, paiement factures, Orange Money).
+
+STACK TECHNIQUE :
+- Backend    : Python, FastAPI, LangChain, ChromaDB, SentenceTransformers, Redis
+- LLM        : Llama 3.3 70B via Groq API (cloud) / Ollama local (souveraineté)
+- Mobile     : React Native + Expo
+- Dashboard  : Streamlit + Plotly
+- Pattern    : RAG (Retrieval-Augmented Generation)
+
+FICHIERS PRINCIPAUX :
+- src/chatbot/rag_chatbot.py          → Moteur RAG + gestion sessions
+- src/chatbot/ingest_knowledge.py     → Indexation FAQ dans ChromaDB
+- src/integration/api.py              → Serveur FastAPI (endpoints)
+- src/integration/feedback_loop.py    → Boucle amélioration FAQ (Axe 4)
+- src/integration/pipeline_orchestrator.py → Pipeline complet
+- src/analysis/sentiment_analysis.py  → Analyse sentiments (LLM zero-shot)
+- src/analysis/topic_modeling.py      → Topic Modeling (TF-IDF + NMF)
+- src/analysis/ai_insights.py         → Rapport IA sur avis négatifs
+- src/data_collection/playstore_scraper.py → Scraping avis Play Store
+- src/data_collection/cleaner.py      → Nettoyage NLP des avis
+
+================================================================================
+PROBLÈMES IDENTIFIÉS - À CORRIGER
+================================================================================
+
+------------------------------------------------------------
+PROBLÈME 1 (CRITIQUE) — rag_chatbot.py
+Double appel LLM inutile (refine_query_for_maroc)
+------------------------------------------------------------
+
+LOCALISATION : Fonction refine_query_for_maroc() + appel dans get_llm_response()
+
+DESCRIPTION :
+Avant chaque recherche vectorielle, le code fait un premier appel LLM pour
+"traduire" la Darija en français. C'est un anti-pattern car :
+1. Ça double la latence (~2-3s de plus par message)
+2. C'est inutile : le modèle d'embedding paraphrase-multilingual-MiniLM-L12-v2
+   supporte nativement le français et l'arabe. Il n'a pas besoin de traduction.
+3. Si le LLM de traduction échoue, search_query = query originale quand même.
+
+CODE PROBLÉMATIQUE :
+    search_query = refine_query_for_maroc(actual_query, llm) if llm else actual_query
+
+SOLUTION ATTENDUE :
+- Supprimer complètement la fonction refine_query_for_maroc()
+- Utiliser directement actual_query pour la recherche vectorielle
+- Garder un seul appel LLM : celui qui génère la réponse finale
+
+------------------------------------------------------------
+PROBLÈME 2 (CRITIQUE) — rag_chatbot.py
+Confidence score codé en dur (valeur arbitraire 0.8)
+------------------------------------------------------------
+
+LOCALISATION : Bloc "Recherche Vectorielle (RAG)" dans get_llm_response()
+
+DESCRIPTION :
+Le score de confiance retourné à l'API est toujours 0.8, c'est une constante.
+Il ne reflète pas la vraie pertinence des documents trouvés.
+Si le jury demande "comment calculez-vous la confiance ?", il n'y a pas de réponse.
+
+CODE PROBLÉMATIQUE :
+    docs = db.similarity_search(search_query, k=3)
+    confidence_score = 0.8  # Score arbitraire
+
+SOLUTION ATTENDUE :
+- Remplacer similarity_search par similarity_search_with_score
+- Calculer un vrai score de confiance à partir de la distance cosinus retournée
+- ChromaDB retourne une distance (plus c'est bas = plus c'est pertinent)
+- Convertir en score 0-1 : confidence = max(0, 1 - distance)
+
+CODE CIBLE :
+    docs_and_scores = db.similarity_search_with_score(search_query, k=3)
+    docs = [doc for doc, score in docs_and_scores]
+    if docs_and_scores:
+        best_distance = docs_and_scores[0][1]
+        confidence_score = round(max(0.0, 1.0 - best_distance), 2)
+    else:
+        confidence_score = 0.0
+
+------------------------------------------------------------
+PROBLÈME 3 (MOYEN) — api.py
+Erreurs JSON des actions silencieusement ignorées
+------------------------------------------------------------
+
+LOCALISATION : Fonction parse_actions() dans api.py
+
+DESCRIPTION :
+Quand le LLM génère une action mal formée (JSON invalide, guillemets manquants...),
+l'exception est capturée par un "except: continue" vide.
+L'action est perdue sans aucun log, ce qui rend le débogage impossible.
+
+CODE PROBLÉMATIQUE :
+    for match in matches:
+        try:
+            actions.append(json.loads(match))
+        except: continue
+
+SOLUTION ATTENDUE :
+- Logger l'erreur au lieu de l'ignorer silencieusement
+- Garder le try/except mais avec un print ou log explicite
+
+CODE CIBLE :
+    for match in matches:
+        try:
+            actions.append(json.loads(match))
+        except json.JSONDecodeError as e:
+            print(f"[WARN] Action mal formée ignorée: {match[:80]} — {e}")
+            continue
+
+------------------------------------------------------------
+PROBLÈME 4 (MOYEN) — rag_chatbot.py
+Incohérence de la mémoire Redis vs fallback dict
+------------------------------------------------------------
+
+LOCALISATION : Fonctions get_session_history() et add_to_history()
+
+DESCRIPTION :
+En mode fallback (sans Redis), get_session_history retourne les 4 derniers messages.
+Avec Redis, elle retourne les 10 derniers. Le bot a une mémoire différente
+selon l'environnement, ce qui crée des comportements incohérents en dev vs prod.
+
+CODE PROBLÉMATIQUE :
+    def get_session_history(session_id):
+        if isinstance(r, dict):
+            return r[session_id][-4:]   # ← 4 messages
+        history = r.get(f"session:{session_id}")
+        return json.loads(history) if history else []  # ← 10 messages (via add_to_history)
+
+SOLUTION ATTENDUE :
+- Définir une constante MAX_HISTORY = 6 en haut du fichier
+- L'utiliser dans les deux cas (dict et Redis)
+
+CODE CIBLE :
+    MAX_HISTORY = 6
+
+    def get_session_history(session_id):
+        if isinstance(r, dict):
+            return r[session_id][-MAX_HISTORY:]
+        history = r.get(f"session:{session_id}")
+        return json.loads(history)[-MAX_HISTORY:] if history else []
+
+    def add_to_history(session_id, role, content):
+        history = get_session_history(session_id)
+        history.append({"role": role, "content": content})
+        history = history[-MAX_HISTORY:]
+        ...
+
+------------------------------------------------------------
+PROBLÈME 5 (MOYEN) — sentiment_analysis.py
+Analyse de sentiment via LLM : lente et coûteuse
+------------------------------------------------------------
+
+LOCALISATION : Fonction analyze_sentiment() + time.sleep(2.1) dans la boucle
+
+DESCRIPTION :
+L'analyse de sentiment est faite en appelant Llama 3.3 70B (via Groq) pour
+CHAQUE avis individuellement, avec un sleep de 2.1s entre chaque pour le rate limit.
+Pour 500 avis Play Store : 500 × 2.1s = ~17 minutes. C'est trop lent pour une démo.
+De plus, c'est coûteux en tokens et dépendant d'une API externe.
+
+SOLUTION ATTENDUE :
+Remplacer le LLM zero-shot par un modèle HuggingFace local dédié au sentiment :
+- Modèle recommandé : cardiffnlp/twitter-xlm-roberta-base-sentiment
+- Avantages : gratuit, local, multilingue (FR + AR + Darija partiel), rapide (<1s/avis)
+- Pas besoin de sleep, pas de rate limit, pas de coût API
+
+NOUVEAU CODE CIBLE (remplace toute la fonction analyze_sentiment) :
+    from transformers import pipeline
+
+    sentiment_pipeline = pipeline(
+        "sentiment-analysis",
+        model="cardiffnlp/twitter-xlm-roberta-base-sentiment",
+        tokenizer="cardiffnlp/twitter-xlm-roberta-base-sentiment"
+    )
+
+    LABEL_MAP = {"positive": "Positif", "negative": "Négatif", "neutral": "Neutre"}
+    SCORE_MAP = {"positive": 1.0, "negative": -1.0, "neutral": 0.0}
+
+    def analyze_sentiment_hf(text):
+        if not isinstance(text, str) or len(text.strip()) < 3:
+            return 0, "Neutre", "Texte trop court"
+        result = sentiment_pipeline(text[:512])[0]
+        label = result["label"].lower()
+        return SCORE_MAP.get(label, 0), LABEL_MAP.get(label, "Neutre"), f"score={result['score']:.2f}"
+
+------------------------------------------------------------
+PROBLÈME 6 (MINEUR) — topic_modeling.py
+Topic Modeling TF-IDF + NMF peu adapté aux textes courts multilingues
+------------------------------------------------------------
+
+LOCALISATION : Fonction run_topic_modeling()
+
+DESCRIPTION :
+TF-IDF + NMF fonctionne bien sur des longs textes en une seule langue.
+Mais les avis Play Store sont courts (~10-20 mots) et mélangent français/arabe/darija.
+Le résultat est peu lisible et les topics sont souvent des mots isolés sans sens.
+
+SOLUTION ATTENDUE (amélioration, pas remplacement urgent) :
+Remplacer par BERTopic avec le même modèle d'embedding multilingue déjà utilisé
+dans le chatbot (paraphrase-multilingual-MiniLM-L12-v2) pour cohérence du projet.
+
+NOUVEAU CODE CIBLE :
+    from bertopic import BERTopic
+    from sentence_transformers import SentenceTransformer
+
+    embedding_model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
+    topic_model = BERTopic(embedding_model=embedding_model, language="multilingual", nr_topics=5)
+    topics, probs = topic_model.fit_transform(reviews)
+    print(topic_model.get_topic_info())
+
+------------------------------------------------------------
+PROBLÈME 7 (MINEUR) — pipeline_orchestrator.py
+Import fragile avec double try/except
+------------------------------------------------------------
+
+LOCALISATION : Bloc d'import en haut de pipeline_orchestrator.py
+
+DESCRIPTION :
+Le double bloc try/except pour importer playstore_scraper est un workaround fragile.
+Si les deux imports échouent, le script crashe sans message clair.
+La vraie cause est un problème de structure de package Python (PYTHONPATH).
+
+CODE PROBLÉMATIQUE :
+    try:
+        from src.data_collection.playstore_scraper import ...
+    except ImportError:
+        import src.data_collection.playstore_scraper as ps
+        ...
+
+SOLUTION ATTENDUE :
+- Ajouter un fichier __init__.py dans chaque dossier (src/, src/data_collection/, etc.)
+- OU lancer tous les scripts depuis la racine du projet avec : python -m src.integration.pipeline_orchestrator
+- Supprimer le double import et garder uniquement : from src.data_collection.playstore_scraper import ...
+
+------------------------------------------------------------
+PROBLÈME 8 (MINEUR) — cleaner.py
+Le nettoyage supprime les caractères arabes
+------------------------------------------------------------
+
+LOCALISATION : Fonction clean_text() dans cleaner.py
+
+DESCRIPTION :
+La regex de nettoyage ne préserve pas les caractères arabes (Unicode \u0600-\u06FF).
+Elle garde les accents français mais efface l'arabe, ce qui casse les avis en darija
+avant même l'analyse de sentiment.
+
+CODE PROBLÉMATIQUE :
+    text = re.sub(r'[^\w\s\.,!?\'àâéèêëîïôùûüçÀÂÉÈÊËÎÏÔÙÛÜÇ]', ' ', text)
+
+SOLUTION ATTENDUE :
+Ajouter la plage Unicode arabe dans la regex de conservation :
+
+CODE CIBLE :
+    text = re.sub(r'[^\w\s\.,!?\'àâéèêëîïôùûüçÀÂÉÈÊËÎÏÔÙÛÜÇ\u0600-\u06FF]', ' ', text)
+
+================================================================================
+PRIORITÉS DE CORRECTION
+================================================================================
+
+URGENT (avant démo) :
+  1. Problème 1 — Supprimer refine_query_for_maroc (gain vitesse immédiat)
+  2. Problème 2 — Implémenter le vrai confidence score (crédibilité jury)
+  3. Problème 3 — Logger les erreurs JSON des actions (débogage)
+  4. Problème 8 — Fixer la regex du cleaner (arabe supprimé en silence)
+
+IMPORTANT (qualité du projet) :
+  5. Problème 4 — Unifier MAX_HISTORY Redis vs dict
+  6. Problème 5 — Migrer sentiment analysis vers HuggingFace local
+
+AMÉLIORATION (bonus) :
+  7. Problème 6 — Migrer vers BERTopic
+  8. Problème 7 — Nettoyer les imports pipeline_orchestrator
+
+================================================================================
+INSTRUCTIONS POUR L'IA ÉDITEUR
+================================================================================
+
+1. Quand tu modifies un fichier, montre UNIQUEMENT le bloc modifié avec contexte
+   (quelques lignes avant/après), pas tout le fichier.
+
+2. Reste dans le stack existant. Ne propose pas de nouveaux frameworks.
+
+3. Pour chaque fix, explique en une ligne pourquoi c'est mieux.
+
+4. Ce projet est un PFE (démo + jury) : priorise la lisibilité du code
+   et les fonctionnalités démontrables, pas la scalabilité.
+
+5. Ne suppose jamais qu'un fichier ou une fonction existe sans que je te le montre.
+
+================================================================================

@@ -1,0 +1,44 @@
+# Core
+pandas
+numpy
+matplotlib
+seaborn
+
+# Data Collection
+google-play-scraper
+beautifulsoup4
+requests
+
+# NLP & Analysis
+nltk
+spacy
+scikit-learn
+transformers
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+textblob
+textblob-fr
+python-dotenv
+
+
+# Chatbot & RAG
+langchain
+langchain-community
+chromadb
+langchain-chroma
+sentence-transformers
+langchain-groq
+langchain-ollama
+# openai  # Uncomment if using OpenAI API
+
+# Web App / Dashboard
+streamlit
+fastapi
+uvicorn
+python-multipart
+wordcloud
+plotly
+python-dotenv
+redis
+python-jose[cryptography]
+passlib[bcrypt]

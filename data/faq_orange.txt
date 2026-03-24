@@ -1,0 +1,86 @@
+# 🍊 BASE DE CONNAISSANCES - ORANGE MAROC (FAQ MAX IT)
+
+## ⚡ RECHARGES ET PASS
+Q: Comment effectuer une recharge Orange ?
+R: Vous pouvez recharger votre ligne via l'application Max it (menu Recharge), par code USSD en composant le *121#, ou en saisissant un code de carte de recharge suivi de * suivi du numéro du pass souhaité (ex: *1 pour internet, *2 pour appels).
+
+Q: Quels sont les différents pass Orange disponibles ?
+R: Orange propose le Pass *1 (Internet), Pass *2 (Appels nationaux), Pass *3 (Réseaux sociaux), Pass *6 (Instagram, Facebook, WhatsApp, TikTok), Pass *8 (International), et le Pass *9 (Roaming).
+
+Q: Comment recharger un Pass *6 pour les réseaux sociaux ?
+R: Tapez votre code de recharge suivi de *6 (ex: 12345678901234*6) ou utilisez l'application Max it en sélectionnant l'option "Réseaux Sociaux".
+
+Q: C'est quoi la Promo Recharge ?
+R: Orange Maroc propose régulièrement des promos X10 ou X15. Pour en profiter, vérifiez les dates sur l'application Max it ou recevez les SMS de notification.
+
+Q: Comment consulter mon solde de recharge ?
+R: Composez le #554# ou consultez directement l'écran d'accueil de votre application Max it pour voir votre solde en temps réel.
+
+## 📱 FORFAITS MOBILES
+Q: Qu'est-ce que le forfait YO ?
+R: Le forfait YO est une offre 100% digitale sans engagement, avec beaucoup de data et des réseaux sociaux illimités. Il est gérable exclusivement via l'application Max it.
+
+Q: Comment passer d'un forfait prépayé à un forfait Liberté ?
+R: Vous pouvez effectuer la migration directement sur l'e-shop Orange.ma ou en boutique. Le forfait Liberté vous permet de maîtriser votre budget tout en profitant d'avantages postpayés.
+
+Q: Mon forfait internet est épuisé, que faire ?
+R: Vous pouvez acheter un Pass *1 ou utiliser votre solde de recharge pour acheter du volume data supplémentaire via le menu "Acheter un Pass" dans Max it.
+
+Q: Quelle est l'offre Orange Fibre ?
+R: Orange propose des débits allant de 20 Mbps à 200 Mbps avec la fibre optique. L'installation est souvent gratuite lors des périodes promotionnelles.
+
+## 🧾 FACTURES ET ABONNEMENTS
+Q: Comment payer ma facture Orange ?
+R: Utilisez l'application Max it (menu Factures), le site orange.ma, ou les guichets automatiques bancaires. Munissez-vous de votre numéro de contrat ou numéro de téléphone.
+
+Q: Où trouver mon numéro de contrat Orange ?
+R: Votre numéro de contrat figure sur votre facture papier ou électronique, ainsi que dans votre espace client sur l'application Max it.
+
+Q: Comment activer la facture électronique ?
+R: Rendez-vous dans les paramètres de votre compte sur Max it et activez l'option "Facture par Email" pour recevoir vos factures directement dans votre boîte aux lettres.
+
+## 💰 ORANGE MONEY
+Q: Comment ouvrir un compte Orange Money ?
+R: Téléchargez l'application Orange Money Maroc ou utilisez le menu dans Max it. Vous aurez besoin de votre CIN et d'un numéro Orange actif.
+
+Q: Comment transférer de l'argent via Orange Money ?
+R: Ouvrez le menu Wallet dans Max it, saisissez le numéro du destinataire et le montant. Validez avec votre code secret à 4 chiffres.
+
+Q: Où puis-je retirer de l'argent Orange Money ?
+R: Vous pouvez retirer votre argent dans n'importe quel point de vente agréé Orange, en agence Orange ou via les GAB partenaires.
+
+Q: Comment payer un commerçant avec Orange Money ?
+R: Utilisez l'option "Paiement QR Code" dans votre Wallet Max it pour scanner le code du commerçant et valider le paiement.
+
+## 🤖 APPLICATION "MAX IT"
+Q: C'est quoi Max it ?
+R: Max it est la Super-app d'Orange Maroc qui regroupe la gestion de votre ligne, Orange Money, une boutique de gaming et de divertissement.
+
+Q: Comment créer un compte Max it ?
+R: Téléchargez l'app sur Play Store ou App Store, connectez-vous avec votre numéro Orange et saisissez le code OTP reçu par SMS.
+
+Q: L'application Max it consomme-t-elle mon internet ?
+R: L'utilisation de l'application Max it est gratuite et décomptée de votre forfait DATA seulement pour les contenus externes (vidéos YouTube intégrées, etc.).
+
+## 🔧 ASSISTANCE TECHNIQUE
+Q: Mon internet ne fonctionne pas, pourquoi ?
+R: Vérifiez que vos données mobiles sont activées, que votre APN est configuré sur "internet.orange.ma", ou que vous avez encore du solde data via le #554#.
+
+Q: Comment configurer l'APN Orange sur mon téléphone ?
+R: Nom : Orange, APN : internet.orange.ma. Laissez le reste par défaut et enregistrez.
+
+Q: J'ai perdu ma carte SIM, que faire ?
+R: Appelez immédiatement le service client au 121 (ou 0663121121 d'un autre opérateur) pour suspendre votre ligne, puis rendez-vous en boutique pour un duplicata.
+
+Q: Comment récupérer mon code PUK ?
+R: Votre code PUK se trouve sur le support en plastique de votre carte SIM. Si vous l'avez perdu, appelez le service client ou consultez votre espace client en ligne.
+
+## 📞 CONTACT ET SUPPORT
+Q: Quel est le numéro du service client Orange ?
+R: Le service client est joignable au 121 depuis votre numéro Orange, ou au 0663121121 depuis n'importe quelle autre ligne.
+
+Q: Comment contacter Orange sur WhatsApp ?
+R: Retrouvez le bouton WhatsApp sur orange.ma pour discuter avec nos conseillers ou utilisez l'assistant virtuel.
+
+Q: Où se trouve la boutique Orange la plus proche ?
+R: Utilisez la carte des boutiques sur l'application Max it ou sur orange.ma pour trouver le point de vente le plus proche de vous.
