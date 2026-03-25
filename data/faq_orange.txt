@@ -84,3 +84,16 @@ R: Retrouvez le bouton WhatsApp sur orange.ma pour discuter avec nos conseillers
 
 Q: Où se trouve la boutique Orange la plus proche ?
 R: Utilisez la carte des boutiques sur l'application Max it ou sur orange.ma pour trouver le point de vente le plus proche de vous.
+
+## 🚀 GUIDE DES PARCOURS DIGITAUX
+Q: Quelles sont les étapes pour recharger mon mobile ou payer ma facture ?
+R: Le parcours est simple et sécurisé en 6 étapes : 1. Identification (entrez votre numéro), 2. Catalogue (choix du pass ou de la facture), 3. Sélection du montant, 4. Mode de paiement (Carte Bancaire), 5. Saisie des coordonnées de la carte (Nom, N°, Expiration, CVV), 6. Authentification 3D-Secure (Saisie du code reçu par SMS).
+
+Q: Comment fonctionne la boutique en ligne (Boutique) ?
+R: Dans la Boutique Max it, vous pouvez acheter une nouvelle Carte SIM physique ou une eSIM. Choisissez votre offre, configurez vos options, et validez votre commande.
+
+Q: Quelles sont les étapes pour un transfert Orange Money ?
+R: Allez dans l'onglet Wallet, entrez le numéro du destinataire, saisissez le montant, puis validez la transaction. Une confirmation immédiate sera reçue par les deux parties.
+
+Q: Est-ce que le paiement par carte est sécurisé ?
+R: Oui, tous les paiements sur Max it utilisent le protocole 3D-Secure. Après avoir saisi vos coordonnées bancaires, vous recevez un code de validation unique par SMS de votre banque pour confirmer l'achat.

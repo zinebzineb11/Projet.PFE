@@ -78,7 +78,7 @@ export default function App() {
     actions.forEach(action => {
       const { type, data } = action;
       if (type === 'NAVIGATE') {
-        if (['Accueil', 'Recharge', 'Facture', 'Wallet'].includes(data.target)) {
+        if (['Accueil', 'Recharge', 'Facture', 'Wallet', 'Boutique', 'Fibre'].includes(data.target)) {
           setCurrentTab(data.target);
         }
       } else if (type === 'SET_FIELDS') {
@@ -160,7 +160,7 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.black} />
       <Header currentTab={currentTab} user={user} onLogout={handleLogout} />
       
@@ -169,32 +169,24 @@ export default function App() {
         style={{ flex: 1 }}
       >
         <View style={styles.mainContent}>
-          <ScrollView 
-            style={styles.scrollArea} 
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 100 }}
-          >
-            {showSuccess ? (
-              <SuccessView />
-            ) : currentTab === 'Accueil' ? (
-              <Dashboard userData={userData} setCurrentTab={setCurrentTab} user={user} />
-            ) : currentTab === 'Facture' ? (
-              <View style={{ padding: 40, alignItems: 'center' }}>
-                <Text style={{ fontSize: 24, fontWeight: 'bold', color: COLORS.black }}>Payer ma Facture</Text>
-                <Text style={{ marginTop: 20, color: COLORS.textMuted, textAlign: 'center' }}>
-                  Ce service (Internet & Fixe) sera bientôt disponible via l'assistant. En attendant, utilisez la Recharge.
-                </Text>
-              </View>
-            ) : (
-              <TransactionForm 
-                currentTab={currentTab}
-                userData={userData}
-                setUserData={setUserData}
-                handleTransaction={handleTransaction}
-                isProcessing={isProcessing}
-              />
-            )}
-          </ScrollView>
+          {showSuccess ? (
+            <SuccessView />
+          ) : currentTab === 'Accueil' ? (
+            <Dashboard userData={userData} setCurrentTab={setCurrentTab} user={user} />
+          ) : currentTab === 'Boutique' ? (
+            <ShoppingFlow 
+              isProcessing={isProcessing}
+              handleTransaction={handleTransaction}
+            />
+          ) : (
+            <TransactionForm 
+              currentTab={currentTab}
+              userData={userData}
+              setUserData={setUserData}
+              handleTransaction={handleTransaction}
+              isProcessing={isProcessing}
+            />
+          )}
           
           {isChatOpen && <View style={styles.backdrop} />}
           
@@ -212,7 +204,7 @@ export default function App() {
       </KeyboardAvoidingView>
 
       <NavBar currentTab={currentTab} setCurrentTab={setCurrentTab} />
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -1,44 +1,24 @@
-# Core
+python-dotenv
+fastapi
+uvicorn[standard]
+pydantic
+jose
+jwt
+psutil
+redis
+langchain
+langchain-groq
+langchain-community
+langchain-ollama
+chromadb
+sentence-transformers
+streamlit
 pandas
-numpy
+plotly
 matplotlib
-seaborn
-
-# Data Collection
-google-play-scraper
+scikit-learn
+nltk
+scrapingant-client
 beautifulsoup4
 requests
-
-# NLP & Analysis
-nltk
-spacy
-scikit-learn
-transformers
---extra-index-url https://download.pytorch.org/whl/cpu
-torch
-textblob
-textblob-fr
-python-dotenv
-
-
-# Chatbot & RAG
-langchain
-langchain-community
-chromadb
-langchain-chroma
-sentence-transformers
-langchain-groq
-langchain-ollama
-# openai  # Uncomment if using OpenAI API
-
-# Web App / Dashboard
-streamlit
-fastapi
-uvicorn
-python-multipart
-wordcloud
-plotly
-python-dotenv
-redis
-python-jose[cryptography]
-passlib[bcrypt]
+lxml

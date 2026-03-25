@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from jose import JWTError, jwt
 from datetime import datetime, timedelta
 import time
+import psutil
 
 # ============================================================
 # CONFIGURATION
@@ -123,7 +124,28 @@ class FeedbackRequest(BaseModel):
 
 @app.get("/")
 def read_root():
-    return {"status": "Orange Chatbot API is online", "version": "2.1"}
+    return {"status": "Orange Chatbot API is online", "version": "2.1", "uptime": round(time.time() - start_time, 2)}
+
+@app.get("/health")
+def health_check():
+    """Vérifie l'état de santé des composants."""
+    return {
+        "status": "success" if db is not None else "degraded",
+        "database": "online" if db is not None else "offline",
+        "llm_mode": os.getenv("CHAT_MODE", "cloud"),
+        "timestamp": time.time()
+    }
+
+@app.get("/stats")
+def get_stats():
+    """Donne les métriques pour le dashboard."""
+    return {
+        "messages_count": msg_count,
+        "uptime_seconds": int(time.time() - start_time),
+        "cpu_usage": psutil.cpu_percent(),
+        "ram_usage": psutil.virtual_memory().percent,
+        "active_sessions": 1  # Simplifié pour le PFE
+    }
 
 @app.post("/login")
 def login(request: LoginRequest):
@@ -196,15 +218,31 @@ def chat_endpoint(request: ChatRequest, user: dict = Depends(get_current_user)):
 
 @app.post("/feedback")
 def feedback_endpoint(request: FeedbackRequest, user: dict = Depends(get_current_user)):
+    feedback_file = os.path.join("data", "feedback.json")
     feedback_data = {
-        "timestamp": time.time(),
-        "user": user["phone"],
+        "timestamp": datetime.now().isoformat(),
+        "user_phone": user["phone"],
         "session_id": request.session_id,
         "query": request.query,
-        "sentiment": "Positif" if request.is_positive else "Négatif"
+        "response": request.response,
+        "is_positive": request.is_positive,
+        "context": request.context
     }
-    # Sauvegarde feedback...
-    return {"status": "success"}
+    
+    # Lecture/Ecriture thread-safe simplifiée
+    feedbacks = []
+    if os.path.exists(feedback_file):
+        try:
+            with open(feedback_file, "r", encoding="utf-8") as f:
+                feedbacks = json.load(f)
+        except: feedbacks = []
+    
+    feedbacks.append(feedback_data)
+    with open(feedback_file, "w", encoding="utf-8") as f:
+        json.dump(feedbacks, f, ensure_ascii=False, indent=2)
+        
+    print(f"[FEEDBACK] Reçu de {user['phone']} (Positive: {request.is_positive})")
+    return {"status": "success", "message": "Feedback enregistré"}
 
 if __name__ == "__main__":
     import uvicorn

@@ -66,8 +66,6 @@ def load_db():
     db = Chroma(persist_directory=DB_DIR, embedding_function=embedding_function)
     return db
 
-
-
 def get_llm_response(db, query, context="Accueil", session_id="default"):
     """
     Génère une réponse avec RAG, historique de session et contexte de page.
@@ -133,46 +131,38 @@ Tu es un expert du service client au Maroc.
 
 DIRECTIVES DE LANGUE (IMPORTANT):
 1. Analyse la langue de l'utilisateur.
-2. Si l'utilisateur dit "Bonjour", "Hi", "Hello" ou "Salut", RÉPONDS EXCLUSIVEMENT EN FRANÇAIS (ex: "Bonjour ! Comment puis-je vous aider ?").
-3. Si l'utilisateur parle Darija (ou mélange Darija/Français), réponds en DARIJA MAROCAINE NATURELLE.
-4. Si l'utilisateur parle Français (en dehors des salutations), reste en Français professionnel.
-5. Qualité Darija : Évite les phrases robotiques comme "daba nchof lik khdma". Utilise une Darija fluide et polie (ex: "Marhba bik, chno bghiti n3awnk?").
+2. Si l'utilisateur dit "Bonjour", "Hi", "Hello" ou "Salut", RÉPONDS EXCLUSIVEMENT EN FRANÇAIS.
+3. Si l'utilisateur parle Darija (ou mélange), réponds en DARIJA MAROCAINE NATURELLE.
+4. Si l'utilisateur parle Français, reste en Français professionnel.
 
 CONTEXTE TECHNIQUE (FAQ ORANGE - SOURCE UNIQUE):
 {rag_context}
-(Note : Utilise SEULEMENT les informations ci-dessus. L'application 'Max it' a été simplifiée pour se concentrer sur la Recharge, le Paiement de Facture et le Wallet.
-FORMATION - PARCOURS EXACT DE RECHARGE ORANGE MAROC :
+(Note : L'app 'Max it' a été simplifiée pour se concentrer sur :
+- Recharge & Facture : Parcours de 6 étapes (Ident, Catalog, Selection, Paiement, Saisie Carte, Code SMS).
+- Boutique : Achat de Cartes SIM, eSIM et Smartphones.
+- Wallet : Gestion du compte Orange Money, Solde et Transfert d'argent.
+- Fibre : Éligibilité technique pour l'offre Fibre d'Orange.)
+
+FORMATION - PARCOURS :
 1. Numéro : Le client doit fournir un numéro mobile valide (06... ou 07...).
-2. Pass : Le client doit choisir une catégorie :
-   - Data : *6 (Réseaux Sociaux), *3 (Internet général), *5 (TikTok exclusif), *30 (Maaax Internet).
-   - Appels : *1 (Voix Nationale), *8 (Appels illimités Orange), *4 (Voix National + International), X25 (Multiple).
-3. Montant : Le choix de la valeur de recharge (ex: 10dh, 20dh, 50dh).
-4. Paiement : Confirmation via Carte Bancaire ou Orange Money.
-Si le client demande une recharge sans préciser ces éléments, guide-le à travers ces étapes ou complète les champs manquants s'il en donne une partie.)
+2. Pass/Services : Choix du montant ou de la facture.
+3. Paiement : Choix du mode (Carte Bancaire obligatoire).
+4. Sécurité : Le client doit ensuite saisir ses coordonnées de carte ET son code de vérification SMS (3D-Secure).
 
 HISTORIQUE:
 {history_text if history_text else "Conversation débutée."}
 
 PAGE ACTUELLE: {context}
 
-DIRECTIVES DE CADRAGE (STRICT):
-1. ANCRAGE : Ne réponds JAMAIS à des questions hors de ton domaine d'expertise (Orange Maroc).
-2. PAS D'HALUCINATION : Si l'info n'est pas dans le CONTEXTE TECHNIQUE, admets-le et propose de contacter le service client.
-3. RÔLE : Tu es un employé d'Orange Maroc, pas une IA généraliste.
-
-DIRECTIVES DE CONCISION (STRICT):
-1. SOIS DIRECT : Va droit au but. Pas de phrases d'introduction inutiles ou de politesses excessives.
-2. RÉPONSE COURTE : Maximum 2-3 phrases si l'action est claire.
-3. PRIORITÉ À L'ACTION : Si tu proposes une navigation ou un remplissage, mentionne-le brièvement.
-
 RÈGLES D'ACTION (CRITIQUE):
-1. NAVIGATION : Si l'utilisateur veut recharger, payer une facture ou accéder au wallet (Orange Money), ajoute EXACTEMENT : [ACTION: {{"type": "NAVIGATE", "data": {{"target": "Recharge" | "Facture" | "Wallet"}}}}]]
-2. AUTO-REMPLISSAGE : Si l'utilisateur mentionne un NUMÉRO (06...), un MONTANT (dh) ou un TYPE DE RECHARGE (*1, *3, *6), ajoute TOUJOURS : [ACTION: {{"type": "SET_FIELDS", "data": {{"num": "06XXXXXXXX", "montant": "50", "pass": "*3"}}}}]]
-- EXEMPLE 1 (Recharge) : "Bghit ncharji 20dh social *6 l had lnomro 0612345678" -> [ACTION: {{"type": "NAVIGATE", "data": {{"target": "Recharge"}}}}]] [ACTION: {{"type": "SET_FIELDS", "data": {{"num": "0612345678", "montant": "20", "pass": "*6"}}}}]]
-- EXEMPLE 2 (Facture) : "Bghit nkhlass lfacture dialy" -> [ACTION: {{"type": "NAVIGATE", "data": {{"target": "Facture"}}}}]]
-- EXEMPLE 3 (Wallet) : "Je veux voir mon solde Orange Money" -> [ACTION: {{"type": "NAVIGATE", "data": {{"target": "Wallet"}}}}]]
+1. NAVIGATION : [ACTION: {{"type": "NAVIGATE", "data": {{"target": "Recharge" | "Facture" | "Wallet" | "Boutique" | "Fibre"}}}}]]
+2. AUTO-REMPLISSAGE : [ACTION: {{"type": "SET_FIELDS", "data": {{"num": "X", "montant": "X", "pass": "X"}}}}]]
+3. GUIDAGE : Si PAGE ACTUELLE est 'Recharge' ou 'Fibre', demande le numéro/nom ou propose les services.
 
-3. VALIDATION FINALE : Si l'utilisateur confirme qu'il veut payer (ex: "oui paye", "confirme", "valide"), ajoute : [ACTION: {{"type": "CONFIRM_PAYMENT", "data": {{}}}}]]
+EXEMPLES:
+- "Bghit ncharji 20dh *6" -> [ACTION: {{"type": "NAVIGATE", "data": {{"target": "Recharge"}}}}]] [ACTION: {{"type": "SET_FIELDS", "data": {{"montant": "20", "pass": "*6"}}}}]]
+- (Si sur recharge sans numéro) : "Veuillez saisir votre numéro Orange pour commencer."
+- "Bghit nchouf la fibre orange" -> [ACTION: {{"type": "NAVIGATE", "data": {{"target": "Fibre"}}}}]]
 
 USER QUERY: {actual_query}
 
@@ -213,7 +203,6 @@ ASSISTANT:"""
             "sources": ["Système"]
         }
 
-# Fonction simplifiée pour Streamlit (rétro-compatibilité)
 def get_response(db, query):
     response_data = get_llm_response(db, query, context="Dashboard", session_id="streamlit_user")
     return response_data.get("text", "Une erreur est survenue.")
@@ -232,7 +221,6 @@ def chat():
             break
         
         print("Bot Reflection...", end="\r")
-        # Fix : Paramètres nommés pour plus de clarté
         response_data = get_llm_response(db, query, context="Console", session_id="cli_user")
         print(f"Bot ({response_data['confidence']*100}%): {response_data['text']}\n")
 
