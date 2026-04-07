@@ -6,10 +6,9 @@ import {
 import { COLORS } from '../constants/theme';
 
 export const TransactionForm = ({ 
-  currentTab, userData, setUserData, handleTransaction, isProcessing 
+  currentTab, userData, setUserData, handleTransaction, isProcessing,
+  step, setStep, setCurrentTab
 }) => {
-  // Sub-steps logic
-  const [step, setStep] = useState(1);
   const [isWallet, setIsWallet] = useState(currentTab === 'Wallet');
 
   useEffect(() => {
@@ -25,39 +24,85 @@ export const TransactionForm = ({
 
   const isFacture = currentTab === 'Facture';
 
-  // Data mapping for Catalog
+  // ─── REAL ORANGE MAROC PASS CATEGORIES ──────────────────────────
   const categories = [
     { 
       id: 'internet', 
       title: 'Pass Internet', 
-      label: 'Pass Internet sur mobile', 
+      subtitle: 'Pass Internet sur mobile',
+      code: '*3',
       icon: '📶',
+      color: '#FF6600',
       offers: [
-        { id: '10dh_int', price: '10 DH', desc: '1 Go d\'internet', validity: '3 jours', pass: '*3' },
-        { id: '20dh_int', price: '20 DH', desc: '2 Go d\'internet', validity: '7 jours', pass: '*3' },
-        { id: '50dh_int', price: '50 DH', desc: '5 Go d\'internet', validity: '30 jours', pass: '*3' },
+        { id: 'int_10', price: '10 DH', desc: '1 Go', validity: '3 jours', pass: '*3' },
+        { id: 'int_20', price: '20 DH', desc: '2 Go', validity: '7 jours', pass: '*3' },
+        { id: 'int_30', price: '30 DH', desc: '3 Go', validity: '14 jours', pass: '*3' },
+        { id: 'int_50', price: '50 DH', desc: '5 Go', validity: '30 jours', pass: '*3' },
+        { id: 'int_100', price: '100 DH', desc: '12 Go', validity: '30 jours', pass: '*3' },
       ]
     },
     { 
       id: 'international', 
       title: 'Pass international', 
-      label: 'Pass Appels vers l\'international', 
+      subtitle: 'Pass Appels vers l\'international',
+      code: '*4',
       icon: '🌍',
+      color: '#FF6600',
       offers: [
-        { id: '20dh_intn', price: '20 DH', desc: '20 min d\'appels', validity: '7 jours', pass: '*4' },
-        { id: '50dh_intn', price: '50 DH', desc: '50 min d\'appels', validity: '14 jours', pass: '*4' },
+        { id: 'intl_20', price: '20 DH', desc: '20 min d\'appels', validity: '7 jours', pass: '*4' },
+        { id: 'intl_50', price: '50 DH', desc: '50 min d\'appels', validity: '14 jours', pass: '*4' },
+        { id: 'intl_100', price: '100 DH', desc: '120 min d\'appels', validity: '30 jours', pass: '*4' },
       ]
     },
     { 
       id: 'social', 
       title: 'Pass Réseaux sociaux', 
-      label: 'Pass Réseaux Sociaux', 
-      icon: '📱',
+      subtitle: 'Pass Réseaux Sociaux',
+      code: '*6',
+      icon: '💬',
+      color: '#FF6600',
       offers: [
-        { id: '10dh_tiktok', title: 'Pass TikTok', price: '10 DH', desc: '2,5 Go d\'internet', validity: '7 jours sur TikTok', pass: '*6' },
-        { id: '20dh_tiktok', title: 'Pass TikTok', price: '20 DH', desc: '5 Go d\'internet', validity: '15 jours sur TikTok', pass: '*6' },
+        { id: 'rs_10', price: '10 DH', desc: '2 Go (WhatsApp, Insta, FB)', validity: '7 jours', pass: '*6' },
+        { id: 'rs_20', price: '20 DH', desc: '5 Go (WhatsApp, Insta, FB)', validity: '15 jours', pass: '*6' },
+        { id: 'rs_50', price: '50 DH', desc: '10 Go (WhatsApp, Insta, FB)', validity: '30 jours', pass: '*6' },
       ]
-    }
+    },
+    { 
+      id: 'tiktok', 
+      title: 'Pass TikTok', 
+      subtitle: 'Pass TikTok Exclusif',
+      code: '*5',
+      icon: '🎵',
+      color: '#FF6600',
+      offers: [
+        { id: 'tk_10', price: '10 DH', desc: '2,5 Go TikTok', validity: '7 jours', pass: '*5' },
+        { id: 'tk_20', price: '20 DH', desc: '5 Go TikTok', validity: '15 jours', pass: '*5' },
+      ]
+    },
+    { 
+      id: 'roaming77', 
+      title: 'Pass Roaming *77', 
+      subtitle: 'Pass offres spéciales Roaming',
+      code: '*77',
+      icon: '✈️',
+      color: '#FF6600',
+      offers: [
+        { id: 'rm77_50', price: '50 DH', desc: '500 Mo + 15 min', validity: '7 jours', pass: '*77' },
+        { id: 'rm77_100', price: '100 DH', desc: '1 Go + 30 min', validity: '14 jours', pass: '*77' },
+      ]
+    },
+    { 
+      id: 'roaming7', 
+      title: 'Pass Roaming *7', 
+      subtitle: 'Pass Roaming',
+      code: '*7',
+      icon: '📞',
+      color: '#FF6600',
+      offers: [
+        { id: 'rm7_30', price: '30 DH', desc: '10 min appels roaming', validity: '7 jours', pass: '*7' },
+        { id: 'rm7_100', price: '100 DH', desc: '30 min appels roaming', validity: '14 jours', pass: '*7' },
+      ]
+    },
   ];
 
   const handleNext = () => setStep(step + 1);
@@ -77,7 +122,7 @@ export const TransactionForm = ({
     setStep(4);
   };
 
-  // --- RENDERS ---
+  // ─── RENDERS ────────────────────────────────────────────────────
 
   const renderIdentification = () => (
     <View style={styles.content}>
@@ -105,42 +150,18 @@ export const TransactionForm = ({
           />
         </View>
       )}
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Saisissez les caractères affichés</Text>
-        <View style={styles.captchaContainer}>
-          <TextInput style={[styles.textInput, {flex: 1, marginRight: 10}]} placeholder="" />
-          <View style={styles.captchaBox}>
-             <Text style={styles.captchaText}>7629</Text>
-          </View>
-        </View>
-      </View>
+
       <TouchableOpacity 
-        style={styles.checkboxContainer} 
-        onPress={() => setAcceptedTerms(!acceptedTerms)}
-        activeOpacity={0.7}
+        style={[styles.nextButton, !userData.num && styles.disabledBtn]} 
+        onPress={handleNext}
+        disabled={!userData.num}
       >
-        <View style={[styles.checkboxPlaceholder, acceptedTerms && styles.checkboxChecked]}>
-          {acceptedTerms && <Text style={styles.checkmark}>✓</Text>}
-        </View>
-        <Text style={styles.checkboxText}>
-          J'ai lu et j'accepte les <Text style={styles.linkText}>conditions générales.</Text>
-        </Text>
+        <Text style={styles.nextText}>Continuer</Text>
       </TouchableOpacity>
-      <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.outlineBtn} onPress={() => setStep(1)}>
-          <Text style={styles.outlineBtnText}>Annuler</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.solidBtn, (!userData.num || !acceptedTerms) ? styles.disabledBtn : styles.activeConfirmBtn]} 
-          onPress={handleNext}
-          disabled={!userData.num || !acceptedTerms}
-        >
-          <Text style={styles.solidBtnText}>Confirmer</Text>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 
+  // ─── PASS CATALOG (Real Orange Maroc Design) ───────────────────
   const renderCatalog = () => {
     if (isFacture) {
       return (
@@ -177,20 +198,45 @@ export const TransactionForm = ({
         <Text style={styles.mainTitle}>Acheter un PASS</Text>
         <View style={styles.divider} />
         <ScrollView showsVerticalScrollIndicator={false}>
-          <View style={styles.grid}>
+          <View style={styles.passGrid}>
             {categories.map((cat) => (
-              <View key={cat.id} style={styles.catCard}>
-                <Text style={styles.catTitle}>{cat.title}</Text>
-                <View style={styles.catIllustration}>
-                  <View style={styles.catYellowStrip} />
-                  <View style={styles.catIconCircle}>
-                     <Text style={{fontSize: 24}}>{cat.icon}</Text>
+              <TouchableOpacity 
+                key={cat.id} 
+                style={styles.passCard} 
+                onPress={() => selectCategory(cat)}
+                activeOpacity={0.8}
+              >
+                {/* Title band */}
+                <View style={styles.passTitleBand}>
+                  <Text style={styles.passTitleText}>{cat.title}</Text>
+                </View>
+
+                {/* Yellow illustration area */}
+                <View style={styles.passIllustration}>
+                  <View style={styles.passYellowStripe} />
+                  <View style={styles.passIconCircle}>
+                    <Text style={styles.passIconEmoji}>{cat.icon}</Text>
                   </View>
                 </View>
-                <TouchableOpacity style={styles.discoverBtn} onPress={() => selectCategory(cat)}>
-                  <Text style={styles.discoverBtnText}>Découvrir</Text>
+
+                {/* Code badge */}
+                {cat.code && (
+                  <View style={styles.passCodeBadge}>
+                    <Text style={styles.passCodeText}>{cat.code}</Text>
+                  </View>
+                )}
+
+                {/* Discover button */}
+                <TouchableOpacity 
+                  style={styles.passDiscoverBtn} 
+                  onPress={() => selectCategory(cat)}
+                >
+                  <Text style={styles.passDiscoverText}>Découvrir</Text>
                 </TouchableOpacity>
-              </View>
+
+                {/* Subtitle */}
+                <Text style={styles.passSubtitle}>{cat.subtitle}</Text>
+              </TouchableOpacity>
             ))}
           </View>
         </ScrollView>
@@ -198,28 +244,52 @@ export const TransactionForm = ({
     );
   };
 
+  // ─── PASS DETAILS (OFFERS LIST) ────────────────────────────────
   const renderPassDetails = () => (
     <View style={styles.content}>
-      <Text style={styles.breadcrumb}>Accueil {'>'} Choix du montant</Text>
-      <Text style={styles.mainTitle}>Acheter un PASS</Text>
+      <Text style={styles.breadcrumb}>Accueil {'>'} {selectedCategory?.title} {'>'} Choix du montant</Text>
+      <Text style={styles.mainTitle}>{selectedCategory?.title}</Text>
       <View style={styles.divider} />
-      <View style={styles.offersGrid}>
-        {selectedCategory?.offers.map((offer) => (
-          <TouchableOpacity key={offer.id} style={styles.offerBox} onPress={() => selectOffer(offer)}>
-             <View style={styles.offerLeft}>
-                <Text style={styles.offerPrice}>{offer.price}</Text>
-                <Text style={styles.offerTtc}>TTC</Text>
-             </View>
-             <View style={styles.offerRight}>
-                <Text style={styles.offerDesc}>{offer.desc}</Text>
-                <Text style={styles.offerValidity}>valables {offer.validity}</Text>
-             </View>
-          </TouchableOpacity>
-        ))}
+
+      {/* Category header card */}
+      <View style={styles.detailHeader}>
+        <View style={styles.detailHeaderStripe} />
+        <View style={styles.detailHeaderIcon}>
+          <Text style={{fontSize: 28}}>{selectedCategory?.icon}</Text>
+        </View>
+        <Text style={styles.detailHeaderTitle}>{selectedCategory?.subtitle}</Text>
+        <Text style={styles.detailHeaderCode}>{selectedCategory?.code}</Text>
       </View>
+
+      <Text style={styles.sectionTitle}>Choisissez votre offre</Text>
+
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <View style={styles.offersGrid}>
+          {selectedCategory?.offers.map((offer) => (
+            <TouchableOpacity key={offer.id} style={styles.offerCard} onPress={() => selectOffer(offer)}>
+              <View style={styles.offerCardLeft}>
+                <Text style={styles.offerCardPrice}>{offer.price}</Text>
+                <Text style={styles.offerCardTtc}>TTC</Text>
+              </View>
+              <View style={styles.offerCardRight}>
+                <Text style={styles.offerCardDesc}>{offer.desc}</Text>
+                <Text style={styles.offerCardValid}>Valable {offer.validity}</Text>
+              </View>
+              <View style={styles.offerCardArrow}>
+                <Text style={{fontSize: 18, color: '#FF6600'}}>›</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+
+      <TouchableOpacity style={styles.outlineBtn} onPress={handleBack}>
+        <Text style={styles.outlineBtnText}>Retour aux pass</Text>
+      </TouchableOpacity>
     </View>
   );
 
+  // ─── PAYMENT CHOICE ────────────────────────────────────────────
   const renderPaymentChoice = () => (
     <View style={styles.content}>
       <Text style={styles.breadcrumb}>Accueil {'>'} Mode de paiement</Text>
@@ -246,6 +316,7 @@ export const TransactionForm = ({
     </View>
   );
 
+  // ─── CARD DETAILS ──────────────────────────────────────────────
   const renderCardDetails = () => (
     <View style={styles.content}>
       <Text style={styles.breadcrumb}>Accueil {'>'} Paiement</Text>
@@ -285,6 +356,7 @@ export const TransactionForm = ({
     </View>
   );
 
+  // ─── SMS AUTH ──────────────────────────────────────────────────
   const renderSmsAuth = () => (
     <View style={styles.content}>
       <Text style={styles.breadcrumb}>Authentification 3D Secure</Text>
@@ -312,6 +384,7 @@ export const TransactionForm = ({
     </View>
   );
 
+  // ─── WALLET ────────────────────────────────────────────────────
   const renderWallet = () => (
     <View style={styles.content}>
       <Text style={styles.breadcrumb}>Accueil {'>'} Orange Money</Text>
@@ -344,6 +417,7 @@ export const TransactionForm = ({
     </View>
   );
 
+  // ─── FIBRE ─────────────────────────────────────────────────────
   const renderFibre = () => (
     <View style={styles.content}>
       <Text style={styles.breadcrumb}>Accueil {'>'} La Fibre d'Orange</Text>
@@ -380,6 +454,7 @@ export const TransactionForm = ({
     </View>
   );
 
+  // ─── MAIN RENDER ───────────────────────────────────────────────
   return (
     <View style={styles.container}>
       {currentTab === 'Fibre' ? renderFibre() : isWallet ? renderWallet() : (
@@ -396,42 +471,190 @@ export const TransactionForm = ({
   );
 };
 
+// ─── STYLES ────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF' },
   content: { padding: 25 },
-  breadcrumb: { fontSize: 13, marginBottom: 15 },
-  mainTitle: { fontSize: 40, fontWeight: '900', marginBottom: 20 },
+  breadcrumb: { fontSize: 13, marginBottom: 15, color: '#999' },
+  mainTitle: { fontSize: 34, fontWeight: '900', marginBottom: 20, color: '#1A1A1A' },
   divider: { height: 1.5, backgroundColor: '#EEE', marginBottom: 25 },
-  sectionTitle: { fontSize: 24, fontWeight: 'bold', marginBottom: 20 },
+  sectionTitle: { fontSize: 22, fontWeight: 'bold', marginBottom: 20, color: '#1A1A1A' },
+  subText: { fontSize: 14, color: '#666', marginBottom: 20 },
   inputGroup: { marginBottom: 20 },
-  label: { fontSize: 16, fontWeight: 'bold', marginBottom: 8 },
+  label: { fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: '#1A1A1A' },
   textInput: { borderWidth: 1, borderColor: '#CCC', padding: 12, fontSize: 16 },
-  captchaContainer: { flexDirection: 'row', alignItems: 'center' },
-  captchaBox: { backgroundColor: '#F0F0F0', padding: 10, marginLeft: 10 },
-  captchaText: { fontSize: 20, fontWeight: 'bold', fontStyle: 'italic', letterSpacing: 2 },
-  checkboxContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 30 },
-  checkboxPlaceholder: { width: 20, height: 20, borderWidth: 1, borderColor: '#CCC', marginRight: 10, justifyContent: 'center', alignItems: 'center' },
-  checkboxChecked: { backgroundColor: '#000' },
-  checkmark: { color: '#FFF' },
-  checkboxText: { fontSize: 14 },
-  linkText: { textDecorationLine: 'underline', fontWeight: 'bold' },
+  
+  // Buttons
   buttonRow: { flexDirection: 'row', marginTop: 20 },
   outlineBtn: { borderWidth: 2, borderColor: '#000', padding: 12, marginRight: 10, minWidth: 100, alignItems: 'center' },
   outlineBtnText: { fontWeight: 'bold' },
-  solidBtn: { backgroundColor: '#CCC', padding: 12, minWidth: 120, alignItems: 'center' },
-  activeConfirmBtn: { backgroundColor: '#000' },
   solidBtnText: { color: '#FFF', fontWeight: 'bold' },
   primaryBtn: { backgroundColor: '#000', padding: 15, alignItems: 'center' },
   disabledBtn: { backgroundColor: '#EEE' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  catCard: { width: '100%', borderWidth: 1.5, borderColor: '#000', padding: 15, marginBottom: 15 },
-  catTitle: { fontSize: 18, fontWeight: 'bold', textAlign: 'center', marginBottom: 15 },
-  catIllustration: { height: 80, justifyContent: 'center', alignItems: 'center', marginBottom: 15, position: 'relative' },
-  catYellowStrip: { position: 'absolute', width: '100%', height: 40, backgroundColor: '#FFCC00' },
-  catIconCircle: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#FFF' },
-  discoverBtn: { backgroundColor: '#000', padding: 8, alignItems: 'center' },
-  discoverBtnText: { color: '#FFF', fontSize: 12 },
-  offersGrid: { marginTop: 10 },
+  nextButton: { backgroundColor: '#000', padding: 15, alignItems: 'center', marginTop: 10 },
+  nextText: { color: '#FFF', fontWeight: 'bold', fontSize: 16 },
+
+  // ─── PASS GRID (Orange Maroc Style) ──────────────────────────
+  passGrid: { 
+    flexDirection: 'row', 
+    flexWrap: 'wrap', 
+    justifyContent: 'space-between',
+    paddingBottom: 80,
+  },
+  passCard: { 
+    width: '48%', 
+    borderWidth: 2, 
+    borderColor: '#FF6600', 
+    borderRadius: 12,
+    marginBottom: 16, 
+    backgroundColor: '#FFF',
+    overflow: 'hidden',
+  },
+  passTitleBand: {
+    backgroundColor: '#FFF',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+  passTitleText: {
+    fontSize: 14,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: '#1A1A1A',
+    textAlign: 'center',
+  },
+  passIllustration: {
+    height: 80,
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+    marginBottom: 5,
+  },
+  passYellowStripe: {
+    position: 'absolute',
+    width: '100%',
+    height: 45,
+    backgroundColor: '#FFCC00',
+  },
+  passIconCircle: {
+    width: 55,
+    height: 55,
+    borderRadius: 28,
+    backgroundColor: '#1A1A1A',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: '#FFF',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+  },
+  passIconEmoji: {
+    fontSize: 26,
+  },
+  passCodeBadge: {
+    alignSelf: 'center',
+    backgroundColor: '#FFF',
+    borderWidth: 1.5,
+    borderColor: '#FF6600',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+    marginBottom: 8,
+  },
+  passCodeText: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#FF6600',
+  },
+  passDiscoverBtn: {
+    backgroundColor: '#1A1A1A',
+    marginHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 4,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  passDiscoverText: {
+    color: '#FFF',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  passSubtitle: {
+    fontSize: 11,
+    color: '#FF6600',
+    textAlign: 'center',
+    paddingBottom: 10,
+    paddingHorizontal: 8,
+    fontWeight: '600',
+  },
+
+  // ─── DETAIL HEADER ────────────────────────────────────────────
+  detailHeader: {
+    borderWidth: 2,
+    borderColor: '#FF6600',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    marginBottom: 25,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  detailHeaderStripe: {
+    position: 'absolute',
+    top: 30,
+    left: 0,
+    right: 0,
+    height: 35,
+    backgroundColor: '#FFCC00',
+  },
+  detailHeaderIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#1A1A1A',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: '#FFF',
+    zIndex: 1,
+    marginBottom: 10,
+  },
+  detailHeaderTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1A1A1A',
+    marginBottom: 4,
+  },
+  detailHeaderCode: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#FF6600',
+  },
+
+  // ─── OFFER CARDS ──────────────────────────────────────────────
+  offersGrid: { marginTop: 5, paddingBottom: 20 },
+  offerCard: { 
+    backgroundColor: '#FAFAFA', 
+    padding: 16, 
+    flexDirection: 'row', 
+    marginBottom: 12, 
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#EEE',
+    alignItems: 'center',
+  },
+  offerCardLeft: { width: 75 },
+  offerCardPrice: { fontSize: 20, fontWeight: '900', color: '#1A1A1A' },
+  offerCardTtc: { fontSize: 12, color: '#999' },
+  offerCardRight: { flex: 1, paddingLeft: 12 },
+  offerCardDesc: { fontSize: 15, fontWeight: '600', color: '#1A1A1A' },
+  offerCardValid: { fontSize: 12, color: '#888', marginTop: 3 },
+  offerCardArrow: { paddingLeft: 10 },
+
+  // legacy (facture)
   offerBox: { backgroundColor: '#F5F5F5', padding: 15, flexDirection: 'row', marginBottom: 12 },
   offerLeft: { width: 70 },
   offerPrice: { fontSize: 20, fontWeight: 'bold' },
@@ -439,6 +662,8 @@ const styles = StyleSheet.create({
   offerRight: { flex: 1, paddingLeft: 10 },
   offerDesc: { fontSize: 14 },
   offerValidity: { fontSize: 12, color: '#666' },
+  
+  // Payment
   paymentMethod: { flexDirection: 'row', alignItems: 'center', padding: 15, borderWidth: 1, borderColor: '#CCC', marginBottom: 20 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: '#CCC', marginRight: 10, justifyContent: 'center', alignItems: 'center' },
   radioSelected: { borderColor: '#000' },
@@ -448,3 +673,5 @@ const styles = StyleSheet.create({
   secureIcon: { fontSize: 24, marginRight: 10 },
   secureText: { flex: 1, fontSize: 12, color: '#666' }
 });
+
+export default memo(TransactionForm);

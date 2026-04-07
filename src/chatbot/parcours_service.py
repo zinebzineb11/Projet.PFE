@@ -1,0 +1,523 @@
+"""
+parcours_service.py
+State machine for the Orange Maroc recharge parcours.
+The LLM is NOT used here — all flow logic is deterministic.
+"""
+
+import re
+import json
+import random
+import requests
+from datetime import datetime 
+from typing import Optional
+
+# ---------------------------------------------------------------------------
+# CONSTANTS
+# ---------------------------------------------------------------------------
+
+PARCOURS_KEY = "parcours:{session_id}"
+
+PASSES = [
+    {"code": "*3",  "label": "Pass Internet"},
+    {"code": "*4",  "label": "Pass International"},
+    {"code": "*6",  "label": "Pass Reseaux Sociaux"},
+    {"code": "*5",  "label": "Pass TikTok"},
+    {"code": "*77", "label": "Pass Roaming *77"},
+    {"code": "*7",  "label": "Pass Roaming *7"},
+]
+
+PASS_QUICK_REPLIES = [
+    {"label": "*3 Pass Internet",        "value": "*3"},
+    {"label": "*4 Pass International",   "value": "*4"},
+    {"label": "*6 Reseaux Sociaux",      "value": "*6"},
+    {"label": "*5 Pass TikTok",          "value": "*5"},
+    {"label": "*77 Roaming Special",     "value": "*77"},
+    {"label": "*7 Pass Roaming",         "value": "*7"},
+]
+
+MONTANT_QUICK_REPLIES = [
+    {"label": "10 dh",  "value": "10"},
+    {"label": "20 dh",  "value": "20"},
+    {"label": "30 dh",  "value": "30"},
+    {"label": "50 dh",  "value": "50"},
+    {"label": "100 dh", "value": "100"},
+    {"label": "200 dh", "value": "200"},
+]
+
+SERVICE_QUICK_REPLIES = {
+    "Français": [
+        {"label": "Recharger ma ligne",  "value": "recharge"},
+        {"label": "Payer ma facture",    "value": "facture"},
+        {"label": "La Fibre d'Orange",   "value": "fibre"},
+    ],
+    "Darija": [
+        {"label": "T3bi2a (Recharge)",   "value": "recharge"},
+        {"label": "Nkhales lfactura",    "value": "facture"},
+        {"label": "La Fibre d'Orange",   "value": "fibre"},
+    ]
+}
+
+
+PASS_ALIASES = {
+    "internet":       "*3",
+    "international":  "*4",
+    "social":         "*6",
+    "sociaux":        "*6",
+    "reseaux":        "*6",
+    "tiktok":         "*5",
+    "roaming *77":    "*77",
+    "roaming special": "*77",
+    "roaming *7":     "*7",
+    "roaming":        "*7",
+    "*3":             "*3",
+    "*4":             "*4",
+    "*5":             "*5",
+    "*6":             "*6",
+    "*7":             "*7",
+    "*77":            "*77",
+}
+
+MONTANTS = ["10", "20", "30", "50", "100", "200"]
+
+MONTANT_ALIASES = {
+    "dix":       "10",
+    "vingt":     "20",
+    "trente":    "30",
+    "cinquante": "50",
+    "cent":      "100",
+    "10dh":      "10",
+    "20dh":      "20",
+    "30dh":      "30",
+    "50dh":      "50",
+    "100dh":     "100",
+    "200dh":     "200",
+    "10 dh":     "10",
+    "20 dh":     "20",
+    "30 dh":     "30",
+    "50 dh":     "50",
+    "100 dh":    "100",
+    "200 dh":    "200",
+}
+
+RECHARGE_TRIGGERS = [
+    "recharge", "recharger", "recharger ma ligne",
+    "charji", "ncharji", "bghit ncharji",
+    "credit", "crédit", "recharge ma ligne",
+    "recharger mon credit", "charger",
+    "t3bi2a", "t3biya",
+]
+
+CONFIRM_KEYWORDS = [
+    "confirme", "confirmer", "valide", "valider",
+    "ok", "oui", "paye", "payer", "yes", "iyeh",
+    "waha", "wakha",
+]
+
+CANCEL_KEYWORDS = [
+    "annuler", "annule", "waqef", "stop",
+    "retour", "cancel", "quitter",
+]
+
+FAKE_API_URL = "http://localhost:8001/api/recharge"
+
+# ---------------------------------------------------------------------------
+# MESSAGES (bilingual)
+# ---------------------------------------------------------------------------
+
+MESSAGES = {
+    "ask_numero": {
+        "Français": "Quel est le numéro à recharger ?",
+        "Darija":   "Chno howa nniméro li bghiti tcharji ?",
+    },
+    "invalid_numero": {
+        "Français": "Ce numéro n'est pas valide. Entrez un numéro 06 ou 07 à 10 chiffres.",
+        "Darija":   "Had nniméro machi sahih. Dkhel numéro men 10 chiffres yabda b 06 aw 07.",
+    },
+    "ask_pass": {
+        "Français": "Parfait ! Quel type de pass souhaitez-vous ?",
+        "Darija":   "Zwin ! Chno naw3 dyal pass bghiti ?",
+    },
+    "invalid_pass": {
+        "Français": "Je n'ai pas reconnu ce pass. Choisissez parmi les options :",
+        "Darija":   "Mafhmtch had lpass. Aktar men fadlek men had les passes :",
+    },
+    "ask_montant": {
+        "Français": "Super ! Quel montant souhaitez-vous recharger ?",
+        "Darija":   "Zwin ! Shhal bghiti tcharji ?",
+    },
+    "invalid_montant": {
+        "Français": "Montant non disponible. Choisissez : 10, 20, 30, 50, 100 ou 200 dh",
+        "Darija":   "Had lmontant machi disponible. Aktar : 10, 20, 30, 50, 100 aw 200 dh",
+    },
+    "ask_payment": {
+        "Français": "Parfait ! Vous êtes sur la page de paiement.\nVeuillez remplir vos coordonnées bancaires :\n- Numéro de carte\n- Nom du titulaire\nPuis appuyez sur Payer.",
+        "Darija":   "Mzyan ! Daba nta f page dyal paiement.\nKml 3mer ma3loumatek dyal la carte :\n- Numéro dyal la carte\n- Smiytek\nW dghya click Payer.",
+    },
+    "success": {
+        "Français": "Recharge effectuée avec succès !\n\nNuméro    : {numero}\nPass      : {pass_label}\nMontant   : {montant} dh\nRéférence : {transaction_id}\n\nAutre chose que je peux faire pour vous ?",
+        "Darija":   "Recharge darti b najah !\n\nNuméro    : {numero}\nPass      : {pass_label}\nMontant   : {montant} dh\nRéférence : {transaction_id}\n\nChno kayan zid ?",
+    },
+    "api_failure": {
+        "Français": "Le paiement a échoué. Vérifiez vos coordonnées et réessayez.",
+        "Darija":   "Paiement mkanch. Vérifiez vos coordonnées w 3awd essayez.",
+    },
+    "cancelled": {
+        "Français": "Parcours annulé. Comment puis-je vous aider ?",
+        "Darija":   "Wakha waqefna. Fash n9der n3awnk ?",
+    },
+    "remind_step2": {
+        "Français": "Nous sommes en train de faire votre recharge. Entrez votre numéro SVP.",
+        "Darija":   "Hna mazalna f recharge. A3tini nniméro dyalek.",
+    },
+    "remind_step3": {
+        "Français": "Choisissez votre pass pour continuer.",
+        "Darija":   "Aktar lpass bach nkamlu.",
+    },
+    "remind_step4": {
+        "Français": "Choisissez le montant pour continuer.",
+        "Darija":   "Aktar lmontant bach nkamlu.",
+    },
+}
+
+# ---------------------------------------------------------------------------
+# REDIS HELPERS (imported from rag_chatbot context)
+# ---------------------------------------------------------------------------
+
+def _get_redis():
+    """Returns the Redis client or dict fallback from rag_chatbot module."""
+    try:
+        from src.chatbot.rag_chatbot import r
+        return r
+    except Exception:
+        from collections import defaultdict
+        return defaultdict(str)
+
+
+def get_parcours_state(session_id: str) -> dict:
+    """Gets the current parcours state from Redis for this session."""
+    r = _get_redis()
+    key = f"parcours:{session_id}"
+    try:
+        raw = r.get(key)
+        if raw:
+            return json.loads(raw)
+    except Exception:
+        pass
+    return {"active": False, "step": 0, "language": "Darija", "numero": None,
+            "pass_code": None, "pass_label": None, "montant": None}
+
+
+def save_parcours_state(session_id: str, state: dict) -> None:
+    """Saves parcours state to Redis with 1 hour expiry."""
+    r = _get_redis()
+    key = f"parcours:{session_id}"
+    try:
+        if hasattr(r, 'set'):
+            r.set(key, json.dumps(state), ex=3600)
+        else:
+            r[key] = json.dumps(state)
+    except Exception:
+        pass
+
+
+def reset_parcours(session_id: str) -> None:
+    """Clears the parcours state — called after success or cancel."""
+    r = _get_redis()
+    key = f"parcours:{session_id}"
+    try:
+        if hasattr(r, 'delete'):
+            r.delete(key)
+        elif key in r:
+            del r[key]
+    except Exception:
+        pass
+
+# ---------------------------------------------------------------------------
+# VALIDATORS
+# ---------------------------------------------------------------------------
+
+def is_recharge_trigger(message: str) -> bool:
+    """Returns True if the message is asking for a recharge."""
+    msg = message.lower().strip()
+    return any(trigger in msg for trigger in RECHARGE_TRIGGERS)
+
+
+def is_cancel(message: str) -> bool:
+    """Returns True if the user wants to cancel the parcours."""
+    msg = message.lower().strip()
+    return any(kw in msg for kw in CANCEL_KEYWORDS)
+
+
+def is_confirm(message: str) -> bool:
+    """Returns True if the user confirms the payment."""
+    msg = message.lower().strip()
+    return any(kw in msg for kw in CONFIRM_KEYWORDS)
+
+
+def validate_numero(message: str) -> Optional[str]:
+    """
+    Extracts and validates a Moroccan phone number from the message.
+    Valid: starts with 06 or 07, exactly 10 digits.
+    Returns the clean number or None if invalid.
+    """
+    digits_only = re.sub(r'\s+', '', message)
+    match = re.search(r'0[67]\d{8}', digits_only)
+    return match.group(0) if match else None
+
+
+def validate_pass(message: str) -> Optional[dict]:
+    """
+    Extracts pass from message using PASS_ALIASES.
+    Returns {"code": "*6", "label": "Reseaux Sociaux"} or None.
+    """
+    msg = message.lower().strip()
+    for alias, code in PASS_ALIASES.items():
+        if alias in msg:
+            label = next((p["label"] for p in PASSES if p["code"] == code), code)
+            return {"code": code, "label": label}
+    return None
+
+
+def validate_montant(message: str) -> Optional[str]:
+    """
+    Extracts montant from message using MONTANT_ALIASES.
+    Also handles plain numbers like '20'.
+    Returns clean string like '20' or None.
+    """
+    msg = message.lower().strip()
+    for alias, value in MONTANT_ALIASES.items():
+        if alias in msg:
+            return value
+    match = re.search(r'\b(\d+)\b', msg)
+    if match and match.group(1) in MONTANTS:
+        return match.group(1)
+    return None
+
+
+def detect_all_fields(message: str) -> dict:
+    """
+    Tries to extract numero + pass + montant from a single message.
+    For when user says everything at once:
+    'bghit ncharji 20dh *6 l 0612345678'
+    Returns a dict with any found fields (None for missing).
+    """
+    return {
+        "numero":    validate_numero(message),
+        "pass":      validate_pass(message),
+        "montant":   validate_montant(message),
+    }
+
+# ---------------------------------------------------------------------------
+# FAKE API CALL
+# ---------------------------------------------------------------------------
+
+def call_fake_recharge_api(numero: str, montant: str, pass_code: str) -> dict:
+    """
+    Calls the fake Orange API to simulate a recharge transaction.
+    Returns a dict with status and transaction_id.
+    """
+    try:
+        resp = requests.post(FAKE_API_URL, json={
+            "numero": numero,
+            "montant": montant,
+            "pass_code": pass_code,
+        }, timeout=3)
+        return resp.json()
+    except Exception:
+        # Simulate success locally if fake API is not running
+        return {
+            "status": "success",
+            "transaction_id": f"RCH-2025-{random.randint(10000000, 99999999)}",
+            "numero": numero,
+            "montant": montant,
+            "pass": pass_code,
+            "timestamp": datetime.now().isoformat(),
+            "message": f"Recharge {montant}dh effectuee",
+        }
+
+# ---------------------------------------------------------------------------
+# MAIN HANDLER
+# ---------------------------------------------------------------------------
+
+def handle_parcours(session_id: str, message: str, language: str) -> dict:
+    """
+    Main function called from rag_chatbot.py.
+    Reads the current step from Redis, processes the message, updates state,
+    and returns the exact response dict for that step.
+    """
+    state = get_parcours_state(session_id)
+    lang = language if language in ("Français", "Darija") else "Darija"
+
+    # --- CANCEL at any step ---
+    if is_cancel(message) and state.get("active"):
+        reset_parcours(session_id)
+        return {
+            "text": MESSAGES["cancelled"][lang],
+            "quick_replies": SERVICE_QUICK_REPLIES[lang],
+            "actions": [],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    step = state.get("step", 0)
+
+    # --- STEP 1 : Recharge triggered ---
+    if not state.get("active") or step == 0:
+        # Try to detect all fields at once
+        fields = detect_all_fields(message)
+        if fields["numero"] and fields["pass"] and fields["montant"]:
+            # User gave everything — skip to payment
+            state.update({
+                "active": True,
+                "step": 5,
+                "language": lang,
+                "numero": fields["numero"],
+                "pass_code": fields["pass"]["code"],
+                "pass_label": fields["pass"]["label"],
+                "montant": fields["montant"],
+            })
+            save_parcours_state(session_id, state)
+            return {
+                "text": MESSAGES["ask_payment"][lang],
+                "quick_replies": [],
+                "actions": [
+                    {"type": "SET_FIELDS", "data": {
+                        "num": fields["numero"],
+                        "pass": fields["pass"]["code"],
+                        "montant": fields["montant"],
+                    }},
+                    {"type": "NAVIGATE", "data": {"target": "Paiement"}},
+                ],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+
+        state.update({"active": True, "step": 2, "language": lang})
+        save_parcours_state(session_id, state)
+        return {
+            "text": MESSAGES["ask_numero"][lang],
+            "quick_replies": [],
+            "actions": [{"type": "NAVIGATE", "data": {"target": "Recharge"}}],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    # --- STEP 2 : Waiting for numero ---
+    if step == 2:
+        numero = validate_numero(message)
+        if not numero:
+            return {
+                "text": MESSAGES["invalid_numero"][lang],
+                "quick_replies": [],
+                "actions": [],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+        state["numero"] = numero
+        state["step"] = 3
+        save_parcours_state(session_id, state)
+        return {
+            "text": MESSAGES["ask_pass"][lang],
+            "quick_replies": PASS_QUICK_REPLIES,
+            "actions": [
+                {"type": "SET_FIELDS", "data": {"num": numero, "step": 2}},
+            ],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    # --- STEP 3 : Waiting for pass ---
+    if step == 3:
+        pass_data = validate_pass(message)
+        if not pass_data:
+            return {
+                "text": MESSAGES["invalid_pass"][lang],
+                "quick_replies": PASS_QUICK_REPLIES,
+                "actions": [],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+        state["pass_code"] = pass_data["code"]
+        state["pass_label"] = pass_data["label"]
+        state["step"] = 4
+        save_parcours_state(session_id, state)
+        return {
+            "text": MESSAGES["ask_montant"][lang],
+            "quick_replies": MONTANT_QUICK_REPLIES,
+            "actions": [
+                {"type": "SET_FIELDS", "data": {"pass": pass_data["code"], "step": 3}},
+            ],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    # --- STEP 4 : Waiting for montant ---
+    if step == 4:
+        montant = validate_montant(message)
+        if not montant:
+            return {
+                "text": MESSAGES["invalid_montant"][lang],
+                "quick_replies": MONTANT_QUICK_REPLIES,
+                "actions": [],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+        state["montant"] = montant
+        state["step"] = 5
+        save_parcours_state(session_id, state)
+        return {
+            "text": MESSAGES["ask_payment"][lang],
+            "quick_replies": [],
+            "actions": [
+                {"type": "SET_FIELDS", "data": {"montant": montant, "step": 5}},
+                {"type": "NAVIGATE", "data": {"target": "Paiement"}},
+            ],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    # --- STEP 5 : Waiting for confirmation ---
+    if step == 5:
+        api_result = call_fake_recharge_api(
+            state.get("numero", ""),
+            state.get("montant", ""),
+            state.get("pass_code", ""),
+        )
+
+        if api_result.get("status") == "success":
+            transaction_id = api_result.get("transaction_id", "RCH-0000")
+            success_text = MESSAGES["success"][lang].format(
+                numero=state.get("numero"),
+                pass_label=state.get("pass_label"),
+                montant=state.get("montant"),
+                transaction_id=transaction_id,
+            )
+            reset_parcours(session_id)
+            return {
+                "text": success_text,
+                "quick_replies": [
+                    {"label": "Nouvelle recharge", "value": "recharge"},
+                    {"label": "Retour accueil",    "value": "accueil"},
+                ],
+                "actions": [{"type": "CONFIRM_PAYMENT", "data": {}}],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+        else:
+            return {
+                "text": MESSAGES["api_failure"][lang],
+                "quick_replies": [],
+                "actions": [],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+
+    # Fallback — should never reach here
+    reset_parcours(session_id)
+    return {
+        "text": MESSAGES["cancelled"][lang],
+        "quick_replies": [],
+        "actions": [],
+        "confidence": 1.0,
+        "sources": ["Parcours"],
+    }

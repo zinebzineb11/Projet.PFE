@@ -7,13 +7,59 @@ import { COLORS } from '../constants/theme';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
+/**
+ * ChatBubble renders a single message with optional quick reply buttons.
+ * Buttons are disabled after one is clicked to prevent double-send.
+ */
+const ChatBubble = ({ item, sendMessage }) => {
+  const [buttonsDisabled, setButtonsDisabled] = useState(false);
+
+  const handleQuickReply = (qr) => {
+    setButtonsDisabled(true);
+    // Support both {label, value} objects and plain strings
+    const value = typeof qr === 'object' ? qr.value : qr;
+    sendMessage(value);
+  };
+
+  const hasReplies = item.quick_replies && item.quick_replies.length > 0;
+
+  return (
+    <View style={[styles.msgWrapper, item.sender === 'user' ? styles.userWrapper : styles.botWrapper]}>
+      <View style={[styles.msgBubble, item.sender === 'user' ? styles.userBubble : styles.botBubble]}>
+        <Text style={item.sender === 'user' ? styles.userText : styles.botText}>
+          {item.text}
+        </Text>
+      </View>
+
+      {item.sender === 'bot' && hasReplies && (
+        <View style={styles.quickRepliesContainer}>
+          {item.quick_replies.map((qr, idx) => {
+            const label = typeof qr === 'object' ? qr.label : qr;
+            return (
+              <TouchableOpacity
+                key={idx}
+                style={[styles.quickReplyBtn, buttonsDisabled && styles.quickReplyBtnDisabled]}
+                onPress={() => handleQuickReply(qr)}
+                disabled={buttonsDisabled}
+              >
+                <Text style={[styles.quickReplyText, buttonsDisabled && styles.quickReplyTextDisabled]}>
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+};
+
 export const ChatAssistant = ({ 
   isChatOpen, setIsChatOpen, messages, inputText, setInputText, 
   sendMessage, isLoading, sendFeedback 
 }) => {
   const flatListRef = useRef(null);
   
-  // --- LOGIQUE DE DRAG ---
   const pan = useRef(new Animated.ValueXY({ x: SCREEN_WIDTH - 85, y: SCREEN_HEIGHT - 250 })).current;
   const isMoved = useRef(false);
 
@@ -63,10 +109,14 @@ export const ChatAssistant = ({
     <View style={styles.chatOverlay}>
       <View style={styles.chatHeader}>
         <View style={styles.chatHeaderLeft}>
-          <View style={styles.avatarMini}><Text style={{fontSize: 20}}>🤖</Text></View>
+          <View style={styles.avatarMini}>
+            <Text style={{ fontSize: 20 }}>🤖</Text>
+          </View>
           <View>
             <Text style={styles.chatHeaderName}>Assistant Max it</Text>
-            <Text style={styles.chatHeaderStatus}>{isLoading ? 'En train d\'écrire...' : 'En ligne'}</Text>
+            <Text style={styles.chatHeaderStatus}>
+              {isLoading ? 'En train d\'écrire...' : 'En ligne'}
+            </Text>
           </View>
         </View>
         <TouchableOpacity onPress={() => setIsChatOpen(false)} style={styles.closeBtn}>
@@ -78,22 +128,7 @@ export const ChatAssistant = ({
         ref={flatListRef}
         data={messages}
         renderItem={({ item }) => (
-          <View style={[styles.msgWrapper, item.sender === 'user' ? styles.userWrapper : styles.botWrapper]}>
-            <View style={[styles.msgBubble, item.sender === 'user' ? styles.userBubble : styles.botBubble]}>
-              <Text style={item.sender === 'user' ? styles.userText : styles.botText}>{item.text}</Text>
-            </View>
-            
-            {item.sender === 'bot' && (
-              <View style={styles.feedbackRow}>
-                <TouchableOpacity onPress={() => sendFeedback(item.id, true)} style={styles.rateBtn}>
-                  <Text style={styles.rateIcon}>👍</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => sendFeedback(item.id, false)} style={styles.rateBtn}>
-                  <Text style={styles.rateIcon}>👎</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
+          <ChatBubble item={item} sendMessage={sendMessage} />
         )}
         keyExtractor={item => item.id}
         onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
@@ -103,12 +138,12 @@ export const ChatAssistant = ({
 
       <View style={styles.inputArea}>
         <TextInput
-            style={styles.input}
-            value={inputText}
-            onChangeText={setInputText}
-            placeholder="Posez votre question ici..."
-            placeholderTextColor={COLORS.textMuted}
-            onSubmitEditing={sendMessage}
+          style={styles.input}
+          value={inputText}
+          onChangeText={setInputText}
+          placeholder="Posez votre question ici..."
+          placeholderTextColor={COLORS.textMuted}
+          onSubmitEditing={sendMessage}
         />
         <TouchableOpacity 
           style={[styles.sendBtn, !inputText.trim() && { backgroundColor: COLORS.gray }]} 
@@ -159,10 +194,6 @@ const styles = StyleSheet.create({
   botBubble: { backgroundColor: COLORS.lightGray, borderBottomLeftRadius: 4 },
   userText: { color: COLORS.white, fontSize: 15, fontWeight: '600' },
   botText: { color: COLORS.textDark, fontSize: 15, lineHeight: 22 },
-  
-  feedbackRow: { flexDirection: 'row', marginTop: 8, marginLeft: 10 },
-  rateBtn: { marginRight: 15 },
-  rateIcon: { fontSize: 14, opacity: 0.5 },
 
   inputArea: { 
     flexDirection: 'row', padding: 20, alignItems: 'center', 
@@ -174,5 +205,31 @@ const styles = StyleSheet.create({
     width: 60, height: 60, borderRadius: 30, backgroundColor: COLORS.black, 
     justifyContent: 'center', alignItems: 'center', marginLeft: 15
   },
-  sendIcon: { color: COLORS.orange, fontSize: 24, fontWeight: 'bold' }
+  sendIcon: { color: COLORS.orange, fontSize: 24, fontWeight: 'bold' },
+
+  // Quick Replies — black and white, 2 per row, disabled state
+  quickRepliesContainer: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, paddingLeft: 5 },
+  quickReplyBtn: { 
+    borderWidth: 1,
+    borderColor: '#1A1A1A',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    margin: 4,
+    backgroundColor: '#FFFFFF',
+    minWidth: '45%',
+  },
+  quickReplyBtnDisabled: {
+    borderColor: '#AAAAAA',
+    backgroundColor: '#F8F8F8',
+  },
+  quickReplyText: { 
+    color: '#1A1A1A',
+    fontSize: 14,
+    textAlign: 'center',
+    fontWeight: '600',
+  },
+  quickReplyTextDisabled: {
+    color: '#AAAAAA',
+  },
 });

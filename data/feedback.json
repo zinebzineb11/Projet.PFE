@@ -1,0 +1,11 @@
+[
+  {
+    "timestamp": "2026-03-30T14:25:37.813914",
+    "user_phone": "0643106417",
+    "session_id": "session_xfthgvb4a",
+    "query": "0643106417",
+    "response": "Merci de me donner votre numéro de téléphone. Maintenant, quel type de pass souhaitez-vous ?",
+    "is_positive": false,
+    "context": "Recharge"
+  }
+]

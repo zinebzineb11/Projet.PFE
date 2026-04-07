@@ -1,14 +1,13 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   StyleSheet, View, KeyboardAvoidingView, Platform, 
   SafeAreaView, StatusBar, ScrollView, Alert 
 } from 'react-native';
 
-// Constants & Services
 import { COLORS } from './src/constants/theme';
 import { chatService } from './src/services/chatService';
+import { executeActions } from './src/utils/actions';
 
-// Components
 import { Header } from './src/components/Header';
 import { Dashboard } from './src/components/Dashboard';
 import { TransactionForm } from './src/components/TransactionForm';
@@ -20,126 +19,65 @@ import { ShoppingFlow } from './src/components/ShoppingFlow';
 import { authService } from './src/services/authService';
 
 export default function App() {
-  // --- ÉTAT AUTH ---
-  const [isAuthenticated, setIsAuthenticated] = React.useState(false);
-  const [user, setUser] = React.useState(null);
+  // --- AUTH ---
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState(null);
 
-  // --- ÉTAT DU CHAT & SESSION ---
-  const [messages, setMessages] = React.useState([
-    { id: '1', text: 'Bonjour ! Je suis votre assistant Max it Orange. Comment puis-je vous aider aujourd\'hui ?', sender: 'bot' }
+  // --- CHAT STATE ---
+  const [messages, setMessages] = useState([
+    { 
+      id: '1', 
+      text: "Bonjour ! Marhaba ! 👋\nDans quelle langue préférez-vous continuer ?",
+      sender: 'bot',
+      quick_replies: [
+        { label: 'Français', value: 'Français' },
+        { label: 'Darija',   value: 'Darija'   },
+      ]
+    }
   ]);
-  const [inputText, setInputText] = React.useState('');
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [sessionId] = React.useState(`session_${Math.random().toString(36).substr(2, 9)}`);
-  const [isChatOpen, setIsChatOpen] = React.useState(false);
+  const [inputText, setInputText] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [sessionId] = useState(`session_${Math.random().toString(36).substr(2, 9)}`);
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
-  // --- ÉTAT DE LA SUPER-APP ---
-  const [currentTab, setCurrentTab] = React.useState('Accueil');
-  const [userData, setUserData] = React.useState({
-    num: "",
-    montant: "",
-    solde: "125.00",
-    internet: "12.5 Go"
+  // --- APP STATE ---
+  const [currentTab, setCurrentTab] = useState('Accueil');
+  const [currentStep, setCurrentStep] = useState(1);
+  const [userData, setUserData] = useState({
+    num: '', montant: '', solde: '125.00', internet: '12.5 Go'
   });
-  const [isProcessing, setIsProcessing] = React.useState(false);
-  const [showSuccess, setShowSuccess] = React.useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
 
-  // --- CHARGEMENT INITIAL ---
-  React.useEffect(() => {
+  // --- AUTH CHECK ON STARTUP ---
+  useEffect(() => {
     const checkAuth = async () => {
       const token = await authService.getToken();
       if (token) {
-        const userData = await authService.getUser();
-        setUser(userData);
+        const savedUser = await authService.getUser();
+        setUser(savedUser);
         setIsAuthenticated(true);
-        setUserData(prev => ({ ...prev, num: userData.phone }));
+        setUserData(prev => ({ ...prev, num: savedUser.phone }));
       }
     };
     checkAuth();
   }, []);
 
+  useEffect(() => {
+    setCurrentStep(1);
+  }, [currentTab]);
+
   const handleLoginSuccess = async () => {
-    const userData = await authService.getUser();
-    setUser(userData);
+    const savedUser = await authService.getUser();
+    setUser(savedUser);
     setIsAuthenticated(true);
-    setUserData(prev => ({ ...prev, num: userData.phone }));
+    setUserData(prev => ({ ...prev, num: savedUser.phone }));
   };
 
   const handleLogout = async () => {
     await authService.logout();
     setIsAuthenticated(false);
     setUser(null);
-  };
-
-  // --- LOGIQUE AGENTIQUE ---
-  const processActions = (actions) => {
-    if (!actions || actions.length === 0) return;
-
-    actions.forEach(action => {
-      const { type, data } = action;
-      if (type === 'NAVIGATE') {
-        if (['Accueil', 'Recharge', 'Facture', 'Wallet', 'Boutique', 'Fibre'].includes(data.target)) {
-          setCurrentTab(data.target);
-        }
-      } else if (type === 'SET_FIELDS') {
-        setUserData(prev => ({
-          ...prev,
-          num: data.num || prev.num,
-          montant: data.montant ? String(data.montant) : prev.montant,
-          pass: data.pass || prev.pass
-        }));
-      } else if (type === 'CONFIRM_PAYMENT') {
-        handleTransaction();
-      }
-    });
-  };
-
-  const sendMessage = async () => {
-    if (inputText.trim() === '' || isLoading) return;
-
-    const userText = inputText;
-    setMessages(prev => [...prev, { id: Date.now().toString(), text: userText, sender: 'user' }]);
-    setInputText('');
-    setIsLoading(true);
-
-    try {
-      const data = await chatService.sendMessage(userText, sessionId, currentTab);
-      const { response: botText, actions, confidence, sources } = data;
-      
-      processActions(actions);
-      
-      setMessages(prev => [...prev, { 
-        id: (Date.now() + 1).toString(), 
-        text: botText, 
-        sender: 'bot',
-        confidence: confidence,
-        sources: sources,
-        originalQuery: userText
-      }]);
-    } catch (error) {
-      setMessages(prev => [...prev, { 
-        id: Date.now().toString(), 
-        text: "Désolé, je rencontre une petite difficulté technique. Vérifiez votre connexion IP/WiFi.", 
-        sender: 'bot' 
-      }]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const sendFeedback = async (messageId, isPositive) => {
-    const msg = messages.find(m => m.id === messageId);
-    if (!msg) return;
-
-    try {
-      await chatService.sendFeedback(sessionId, msg.originalQuery, msg.text, isPositive, currentTab);
-      Alert.alert(
-        "Merci !", 
-        isPositive ? "Merci pour votre feedback positif !" : "Merci. Nous allons améliorer cette réponse. 🛠️"
-      );
-    } catch (error) {
-      console.log("Erreur Feedback");
-    }
   };
 
   const handleTransaction = () => {
@@ -150,9 +88,58 @@ export default function App() {
       setTimeout(() => {
         setShowSuccess(false);
         setCurrentTab('Accueil');
-        setUserData(prev => ({ ...prev, num: "", montant: "" }));
+        setUserData(prev => ({ ...prev, num: '', montant: '' }));
       }, 3000);
     }, 2000);
+  };
+
+  // --- SEND MESSAGE ---
+  const sendMessage = async (manualText = null) => {
+    const isManual = typeof manualText === 'string';
+    const userText = isManual ? manualText : inputText;
+
+    if (typeof userText !== 'string' || userText.trim() === '' || isLoading) return;
+
+    setMessages(prev => [...prev, { id: Date.now().toString(), text: userText, sender: 'user' }]);
+    if (!isManual) setInputText('');
+    setIsLoading(true);
+
+    try {
+      const data = await chatService.sendMessage(userText, sessionId, currentTab);
+      const { response: botText, actions, quick_replies } = data;
+
+      // Execute all actions from the state machine
+      if (actions && actions.length > 0) {
+        executeActions(actions, setCurrentTab, setUserData, setCurrentStep, handleTransaction);
+      }
+
+      setMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        text: botText,
+        sender: 'bot',
+        quick_replies: quick_replies || [],
+        originalQuery: userText,
+      }]);
+    } catch (error) {
+      setMessages(prev => [...prev, {
+        id: Date.now().toString(),
+        text: 'Désolé, je rencontre une difficulté technique. Vérifiez votre connexion.',
+        sender: 'bot',
+      }]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const sendFeedback = async (messageId, isPositive) => {
+    const msg = messages.find(m => m.id === messageId);
+    if (!msg) return;
+    try {
+      await chatService.sendFeedback(sessionId, msg.originalQuery, msg.text, isPositive, currentTab);
+      Alert.alert('Merci !', isPositive ? 'Merci pour votre feedback positif !' : 'Merci, nous allons améliorer cette réponse.');
+    } catch (error) {
+      console.log('Erreur Feedback');
+    }
   };
 
   if (!isAuthenticated) {
@@ -165,7 +152,7 @@ export default function App() {
       <Header currentTab={currentTab} user={user} onLogout={handleLogout} />
       
       <KeyboardAvoidingView 
-        behavior={Platform.OS === "ios" ? "padding" : "height"} 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
         style={{ flex: 1 }}
       >
         <View style={styles.mainContent}>
@@ -174,10 +161,7 @@ export default function App() {
           ) : currentTab === 'Accueil' ? (
             <Dashboard userData={userData} setCurrentTab={setCurrentTab} user={user} />
           ) : currentTab === 'Boutique' ? (
-            <ShoppingFlow 
-              isProcessing={isProcessing}
-              handleTransaction={handleTransaction}
-            />
+            <ShoppingFlow isProcessing={isProcessing} handleTransaction={handleTransaction} />
           ) : (
             <TransactionForm 
               currentTab={currentTab}
@@ -185,6 +169,9 @@ export default function App() {
               setUserData={setUserData}
               handleTransaction={handleTransaction}
               isProcessing={isProcessing}
+              step={currentStep}
+              setStep={setCurrentStep}
+              setCurrentTab={setCurrentTab}
             />
           )}
           
@@ -211,14 +198,8 @@ export default function App() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.white },
   mainContent: { flex: 1 },
-  scrollArea: { flex: 1 },
   backdrop: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    zIndex: 99
+    position: 'absolute', top: -1000, left: 0, right: 0, bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 99
   }
 });

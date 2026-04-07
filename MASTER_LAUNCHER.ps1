@@ -32,6 +32,10 @@ python setup_ip.py
 Write-Host "Demarrage du Backend AI..." -ForegroundColor Green
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "python src/integration/api.py"
 
+# 2.5 Lancement du Simulateur Orange (API Interne)
+Write-Host "Demarrage du Simulateur Orange (Port 8001)..." -ForegroundColor Yellow
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "python src/integration/fake_orange_api.py"
+
 # 3. Lancement du Dashboard
 Write-Host "Demarrage du Dashboard..." -ForegroundColor Green
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "streamlit run src/dashboard/app.py"
@@ -42,7 +46,7 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd mobile-app; np
 
 # FIN
 Write-Host "-------------------------------------------" -ForegroundColor Cyan
-Write-Host "✅ TOUT EST LANCE DANS 3 FENETRES SEPAREES !" -ForegroundColor Cyan
+Write-Host "✅ TOUT EST LANCE DANS 4 FENETRES SEPAREES !" -ForegroundColor Cyan
 Write-Host "Bon courage pour votre soutenance." -ForegroundColor Cyan
 Write-Host "-------------------------------------------" -ForegroundColor Cyan
 

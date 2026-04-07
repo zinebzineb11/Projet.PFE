@@ -25,7 +25,7 @@ def ingest_data():
     print("Découpage du texte en morceaux...")
     # On utilise RecursiveCharacterTextSplitter pour mieux couper
     try:
-        from langchain.text_splitter import RecursiveCharacterTextSplitter
+        from langchain.text_splitter import RecursiveCharacterTextSplitter 
     except ImportError:
         from langchain_text_splitters import RecursiveCharacterTextSplitter
     

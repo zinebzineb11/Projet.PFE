@@ -58,7 +58,10 @@ app.add_middleware(
 )
 
 # Chargement de la DB au démarrage
-db = load_db()
+if os.path.exists(os.path.join("data", "chroma_db")):
+    db = load_db()
+else:
+    db = None
 
 # ============================================================
 # AUTH HELPERS
@@ -107,6 +110,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     response: str
     actions: list = []
+    quick_replies: list = [] 
     session_id: str
     confidence: float = 0.0
     sources: list = []
@@ -151,31 +155,18 @@ def get_stats():
 def login(request: LoginRequest):
     """
     Simule une connexion Orange Max it.
-    Pour la démo, n'importe quel code à 4 chiffres fonctionne.
     """
     users = load_users()
-    
-    # Trouver l'utilisateur
     user = next((u for u in users if u["phone"] == request.phone), None)
-    
-    # Si l'utilisateur n'existe pas, on le crée à la volée (comme lors d'une première connexion Orange)
     if not user:
-        user = {
-            "phone": request.phone,
-            "name": f"Client {request.phone[-4:]}",
-            "created_at": datetime.now().isoformat()
-        }
+        user = {"phone": request.phone, "name": f"Client {request.phone[-4:]}", "created_at": datetime.now().isoformat()}
         users.append(user)
         save_users(users)
-        print(f"[AUTH] Nouvel utilisateur auto-créé: {request.phone}")
 
-    # Vérification du code (simulée : accepte tout code de 4 chiffres pour le PFE)
     if not re.match(r'^\d{4,6}$', request.code):
-        raise HTTPException(status_code=400, detail="Code SMS invalide (4-6 chiffres requis)")
+        raise HTTPException(status_code=400, detail="Code SMS invalide")
 
     token = create_token(user["phone"], user["name"])
-    print(f"[AUTH] Connexion réussie : {user['phone']}")
-    
     return TokenResponse(token=token, name=user["name"], phone=user["phone"])
 
 # ============================================================
@@ -192,29 +183,39 @@ def chat_endpoint(request: ChatRequest, user: dict = Depends(get_current_user)):
     try:
         result = get_llm_response(db, request.query, context=request.context, session_id=request.session_id)
         raw_text = result["text"]
-        
-        # Nettoyage des actions pour l'UI
+
+        # Remove any inline [ACTION:...] tags from the displayed text
         clean_text = re.sub(r'\[ACTION:.*?\]', '', raw_text, flags=re.DOTALL).strip()
-        
-        # Extraction des actions
-        actions = []
-        matches = re.findall(r'\[ACTION:\s*(\{.*?\})\s*\]', raw_text, re.DOTALL)
-        for match in matches:
-            try:
-                actions.append(json.loads(match))
-            except:
-                continue
+
+        # Actions come directly from the state machine result (parcours_service)
+        # Fall back to parsing inline tags for RAG responses
+        actions = result.get("actions", [])
+        if not actions:
+            matches = re.findall(r'\[ACTION:\s*(\{.*?\})\s*\]', raw_text, re.DOTALL)
+            for match in matches:
+                try:
+                    actions.append(json.loads(match.replace("'", '"').strip()))
+                except Exception as e:
+                    print(f"[WARN] Action JSON invalide : {match} -> {e}")
+
+        quick_replies = result.get("quick_replies", [])
 
         return ChatResponse(
             response=clean_text,
             actions=actions,
+            quick_replies=quick_replies,
             session_id=request.session_id,
             confidence=result["confidence"],
             sources=result["sources"]
         )
     except Exception as e:
-        print(f"[ERR] {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        import traceback
+        error_trace = traceback.format_exc()
+        print(f"\n[CRITICAL ERROR] Le serveur a crashé :\n{error_trace}")
+        raise HTTPException(
+            status_code=500, 
+            detail={"message": str(e), "trace": error_trace}
+        )
 
 @app.post("/feedback")
 def feedback_endpoint(request: FeedbackRequest, user: dict = Depends(get_current_user)):
@@ -229,7 +230,6 @@ def feedback_endpoint(request: FeedbackRequest, user: dict = Depends(get_current
         "context": request.context
     }
     
-    # Lecture/Ecriture thread-safe simplifiée
     feedbacks = []
     if os.path.exists(feedback_file):
         try:
@@ -241,7 +241,6 @@ def feedback_endpoint(request: FeedbackRequest, user: dict = Depends(get_current
     with open(feedback_file, "w", encoding="utf-8") as f:
         json.dump(feedbacks, f, ensure_ascii=False, indent=2)
         
-    print(f"[FEEDBACK] Reçu de {user['phone']} (Positive: {request.is_positive})")
     return {"status": "success", "message": "Feedback enregistré"}
 
 if __name__ == "__main__":

@@ -1,0 +1,48 @@
+2026-02-24 13:30:24,434 - Orchestrator - INFO - ==================================================
+2026-02-24 13:30:24,434 - Orchestrator - INFO - DÉMARRAGE DU PIPELINE DE SYNCHRONISATION GLOBAL
+2026-02-24 13:30:24,434 - Orchestrator - INFO - ==================================================
+2026-02-24 13:30:24,434 - Orchestrator - INFO - --- ÉTAPE 1 : Scraping Play Store ---
+2026-02-24 13:30:25,091 - Orchestrator - INFO - --- ÉTAPE 2 : Nettoyage NLP ---
+2026-02-24 13:30:25,130 - Orchestrator - INFO - --- ÉTAPE 3 : Analyse de Sentiments (LLM Llama 3) ---
+2026-02-24 13:30:27,734 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-02-24 13:30:30,516 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-02-24 13:30:32,930 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-02-24 13:30:35,281 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-02-24 13:30:35,630 - Orchestrator - INFO - ==================================================
+2026-02-24 13:30:35,631 - Orchestrator - INFO - DÉMARRAGE DU PIPELINE DE SYNCHRONISATION GLOBAL
+2026-02-24 13:30:35,631 - Orchestrator - INFO - ==================================================
+2026-02-24 13:30:35,631 - Orchestrator - INFO - --- ÉTAPE 1 : Scraping Play Store ---
+2026-02-24 13:30:35,861 - Orchestrator - INFO - ==================================================
+2026-02-24 13:30:35,863 - Orchestrator - INFO - DÉMARRAGE DU PIPELINE DE SYNCHRONISATION GLOBAL
+2026-02-24 13:30:35,863 - Orchestrator - INFO - ==================================================
+2026-02-24 13:30:35,863 - Orchestrator - INFO - --- ÉTAPE 1 : Scraping Play Store ---
+2026-02-24 13:30:36,192 - Orchestrator - INFO - --- ÉTAPE 2 : Nettoyage NLP ---
+2026-02-24 13:30:36,232 - Orchestrator - INFO - --- ÉTAPE 3 : Analyse de Sentiments (LLM Llama 3) ---
+2026-02-24 13:30:36,387 - Orchestrator - INFO - --- ÉTAPE 2 : Nettoyage NLP ---
+2026-02-24 13:30:36,434 - Orchestrator - INFO - --- ÉTAPE 3 : Analyse de Sentiments (LLM Llama 3) ---
+2026-02-24 13:30:37,452 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:30:38,418 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:30:38,634 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:30:44,661 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:30:45,586 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:30:45,797 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:30:56,901 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:30:56,901 - groq._base_client - INFO - Retrying request to /openai/v1/chat/completions in 52.000000 seconds
+2026-02-24 13:30:57,780 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:30:57,969 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:31:15,013 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:31:15,014 - groq._base_client - INFO - Retrying request to /openai/v1/chat/completions in 55.000000 seconds
+2026-02-24 13:31:15,140 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:31:15,140 - groq._base_client - INFO - Retrying request to /openai/v1/chat/completions in 54.000000 seconds
+2026-02-24 13:31:49,235 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-02-24 13:31:51,397 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:31:58,635 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:09,264 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:10,073 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:10,799 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:16,509 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:17,243 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:28,032 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:28,677 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:29,441 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-02-24 13:32:35,327 - httpx - INFO - HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 429 Too Many Requests"

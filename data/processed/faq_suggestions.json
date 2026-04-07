@@ -1,0 +1,29 @@
+{
+    "suggestions": [
+        {
+            "theme": "Problèmes techniques avec l'application",
+            "question": "Voici une FAQ Orange Maroc pour les problèmes techniques avec l'application :\n\n Pourquoi l'application Orange est-elle constamment en erreur ou lente ?",
+            "reponse": "Nous sommes désolés pour les problèmes que vous avez rencontrés avec l'application. Nous sommes en train de mener des travaux de maintenance pour améliorer les performances et résoudre les bogues. Nous vous remercions de votre patience et nous vous invitons à essayer de refaire la connexion ou à réinstaller l'application.\n\nQ: Je rencontre un problème lors du transfert d'internet, comment puis-je le résoudre ?"
+        },
+        {
+            "theme": "Frustration envers les notifications répétitives",
+            "question": "Voici une FAQ Orange Maroc pour le thème \"Frustration envers les notifications répétitives\" :\n\n Pourquoi je reçois toujours des notifications répétitives sur mon téléphone ?",
+            "reponse": "Il se peut que votre profil sur notre plateforme soit non synchronisé avec vos préférences de notification. Veuillez essayer de synchroniser votre profil pour éviter les notifications répétitives.\n\nQ: Comment puis-je arrêter les notifications de promotions et de campagnes ?"
+        },
+        {
+            "theme": "Problèmes de connexion et de fonctionnement",
+            "question": "Voici une FAQ Orange Maroc pour les problèmes de connexion et de fonctionnement :\n\n Pourquoi ma connexion à internet est-elle instable ?",
+            "reponse": "Nous sommes désolés d'entendre cela. Veuillez téléphoner au service client Orange Maroc au 080 100 100, disponible 24/24 et 7/7, pour qu'un de nos techniciens vous aide à identifier et à résoudre le problème.\n\nQ: Pourquoi le transfert d'internet échoue-t-il toujours ?"
+        },
+        {
+            "theme": "Difficultés avec l'activation d'offres et gestion de compte",
+            "question": "Voici une FAQ Orange Maroc pour le thème \"Difficultés avec l'activation d'offres et gestion de compte\" :\n\n Je suis confronté à des difficultés pour activer mon offre, qu'est-ce que je dois faire ?",
+            "reponse": "Veuillez contacter notre service client au 080 00 00 00 (toujours actif) ou via notre application mobile \"Orange Maroc\" pour obtenir l'aide nécessaire pour activer votre offre.\n\nQ: J'ai oublié mon mot de passe, comment puis-je le récupérer ?"
+        },
+        {
+            "theme": "Frustration envers la qualité du réseau et les offres de l'application.",
+            "question": "Voici une FAQ pour Orange Maroc sur le thème de la frustration envers la qualité du réseau et les offres de l'application :\n\n**Qualité du réseau**\n\n Pourquoi mon réseau internet est-il lent ?",
+            "reponse": "Nous pouvons vous aider à résoudre ce problème. Veuillez vérifier si votre connexion est stable et si vous avez activé la mise à jour automatique de votre téléphone. Si le problème persiste, nous vous recommandons de contacter notre service client pour une assistance technique.\n\nQ: J'ai des difficultés à se connecter à Internet ?"
+        }
+    ]
+}
