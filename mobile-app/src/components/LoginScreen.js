@@ -3,41 +3,38 @@ import {
   StyleSheet, View, Text, TextInput, TouchableOpacity, 
   KeyboardAvoidingView, Platform, ActivityIndicator, Alert 
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants/theme';
 import { authService } from '../services/authService';
 
 export const LoginScreen = ({ onLoginSuccess }) => {
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
+  const [step, setStep] = useState(1); // 1: Identifiant, 2: Mot de passe
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [showCodeInput, setShowCodeInput] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  const handleSendCode = () => {
-    if (!phone || phone.length < 10) {
-      Alert.alert("Erreur", "Veuillez entrer un numéro de téléphone valide.");
+  const handleNextStep = () => {
+    if (!identifier || identifier.length < 10) {
+      Alert.alert("Erreur", "Entre ton numéro de ligne ou e-mail valide.");
       return;
     }
-    setIsLoading(true);
-    // Simulation de l'envoi de SMS
-    setTimeout(() => {
-      setIsLoading(false);
-      setShowCodeInput(true);
-    }, 1200);
+    setStep(2);
   };
 
-  const handleVerify = async () => {
-    if (!code || code.length < 4) {
-      Alert.alert("Erreur", "Veuillez entrer le code reçu par SMS (ex: 1234).");
+  const handleLogin = async () => {
+    if (!password) {
+      Alert.alert("Erreur", "Entre ton mot de passe.");
       return;
     }
 
     setIsLoading(true);
     try {
-      // On utilise le même service mais le champ 'password' devient le 'code'
-      await authService.login(phone, code);
+      await authService.login(identifier, password);
       onLoginSuccess();
     } catch (error) {
-      Alert.alert("Erreur de connexion", error.response?.data?.detail || "Vérifiez votre connexion.");
+      const errorMsg = error.response?.data?.detail || "Vérifiez vos identifiants.";
+      Alert.alert("Connexion échouée", errorMsg);
     } finally {
       setIsLoading(false);
     }
@@ -48,122 +45,115 @@ export const LoginScreen = ({ onLoginSuccess }) => {
       behavior={Platform.OS === "ios" ? "padding" : "height"} 
       style={styles.container}
     >
-      <View style={styles.header}>
-        <View style={styles.logoContainer}>
-          <Text style={styles.logoText}>Max it</Text>
-          <View style={styles.orangeDot} />
-        </View>
-        <Text style={styles.tagline}>L'essentiel d'Orange dans votre poche</Text>
+      {/* Header avec bouton retour */}
+      <View style={styles.navBar}>
+        <TouchableOpacity onPress={() => step === 2 ? setStep(1) : null} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color="black" />
+        </TouchableOpacity>
       </View>
 
-      <View style={styles.formContainer}>
-        <Text style={styles.title}>{showCodeInput ? "Vérification SMS" : "Identification"}</Text>
+      <View style={styles.content}>
+        <Text style={styles.headerLabel}>Connexion 🔐</Text>
         
-        {!showCodeInput ? (
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Votre numéro Orange</Text>
-            <View style={styles.phoneInputContainer}>
-              <Text style={styles.countryPrefix}>🇲🇦 +212</Text>
-              <TextInput
-                style={styles.phoneInput}
-                placeholder="06XXXXXXXX"
-                value={phone}
-                onChangeText={setPhone}
-                keyboardType="phone-pad"
-                placeholderTextColor={COLORS.textMuted}
-              />
-            </View>
-            <Text style={styles.hint}>Un code de vérification vous sera envoyé.</Text>
-            
-            <TouchableOpacity 
-              style={[styles.button, isLoading && styles.buttonDisabled]} 
-              onPress={handleSendCode}
-              disabled={isLoading}
-            >
-              {isLoading ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.buttonText}>Recevoir le code</Text>}
+        {step === 1 ? (
+          <View style={styles.stepContainer}>
+            <Text style={styles.mainTitle}>Entre ton identifiant "Max it"</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Numéro de ligne ou e-..."
+              value={identifier}
+              onChangeText={setIdentifier}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              placeholderTextColor="#999"
+            />
+            <TouchableOpacity style={styles.linkContainer}>
+              <Text style={styles.linkLabel}>J'ai oublié mon adresse e-mail</Text>
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Entrez le code reçu</Text>
-            <TextInput
-              style={styles.codeInput}
-              placeholder="0 0 0 0"
-              value={code}
-              onChangeText={setCode}
-              keyboardType="number-pad"
-              maxLength={6}
-              placeholderTextColor={COLORS.textMuted}
-            />
-            <Text style={styles.hint}>N'importe quel code à 4 chiffres fonctionne pour la démo.</Text>
-
-            <TouchableOpacity 
-              style={[styles.button, isLoading && styles.buttonDisabled]} 
-              onPress={handleVerify}
-              disabled={isLoading}
-            >
-              {isLoading ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.buttonText}>Se connecter</Text>}
+          <View style={styles.stepContainer}>
+            <Text style={styles.identifierPreview}>{identifier}</Text>
+            <Text style={styles.mainTitle}>Entre ton mot de passe</Text>
+            <View style={styles.passwordContainer}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Mot de passe"
+                secureTextEntry={!showPassword}
+                value={password}
+                onChangeText={setPassword}
+                placeholderTextColor="#999"
+              />
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={24} color="black" />
+              </TouchableOpacity>
+            </View>
+            
+            <TouchableOpacity style={styles.rememberMe}>
+               <View style={styles.checkbox} />
+               <Text style={styles.rememberText}>Se souvenir de moi</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity 
-              style={styles.switchButton} 
-              onPress={() => setShowCodeInput(false)}
-            >
-              <Text style={styles.switchText}>Modifier le numéro</Text>
+            <TouchableOpacity style={styles.linkContainer}>
+              <Text style={styles.linkLabel}>J'ai oublié mon mot de passe</Text>
             </TouchableOpacity>
           </View>
         )}
       </View>
 
+      {/* Bouton flottant en bas à droite */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>🛡️ Identification 100% sécurisée</Text>
-        <Text style={styles.copyright}>© 2025 Orange Maroc</Text>
+        <TouchableOpacity 
+          style={[styles.nextButton, isLoading && styles.buttonDisabled]} 
+          onPress={step === 1 ? handleNextStep : handleLogin}
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <ActivityIndicator color="white" />
+          ) : (
+            <Ionicons name="arrow-forward" size={30} color="#666" />
+          )}
+        </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.white },
-  header: { 
-    height: '40%', 
-    backgroundColor: COLORS.black, 
-    justifyContent: 'center', 
+  container: { flex: 1, backgroundColor: 'white' },
+  navBar: { paddingHorizontal: 20, paddingTop: 50, paddingBottom: 10 },
+  backButton: { width: 40, height: 40, justifyContent: 'center' },
+  content: { paddingHorizontal: 30, paddingTop: 20 },
+  headerLabel: { fontSize: 22, color: 'black', marginBottom: 10 },
+  mainTitle: { fontSize: 32, fontWeight: 'bold', color: 'black', marginBottom: 40, lineHeight: 40 },
+  identifierPreview: { fontSize: 18, color: 'black', marginBottom: 5 },
+  input: {
+    borderBottomWidth: 2,
+    borderBottomColor: '#FF6600', // Orange Maroc
+    fontSize: 22,
+    paddingVertical: 10,
+    color: 'black',
+  },
+  passwordContainer: { flexDirection: 'row', alignItems: 'center' },
+  eyeIcon: { position: 'absolute', right: 0, bottom: 15 },
+  linkContainer: { marginTop: 40 },
+  linkLabel: { color: 'black', fontSize: 14, fontWeight: 'bold' },
+  rememberMe: { flexDirection: 'row', alignItems: 'center', marginTop: 20 },
+  checkbox: { width: 20, height: 20, borderWidth: 1, borderColor: '#ccc', borderRadius: 4, marginRight: 10 },
+  rememberText: { color: '#666', fontSize: 14 },
+  footer: { position: 'absolute', bottom: 40, right: 30 },
+  nextButton: {
+    width: 65,
+    height: 65,
+    borderRadius: 32.5,
+    backgroundColor: '#E0E0E0', // Gris clair comme sur le screen
+    justifyContent: 'center',
     alignItems: 'center',
-    borderBottomLeftRadius: 50,
-    borderBottomRightRadius: 50
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
   },
-  logoContainer: { flexDirection: 'row', alignItems: 'center' },
-  logoText: { color: COLORS.white, fontSize: 48, fontWeight: '900' },
-  orangeDot: { width: 14, height: 14, backgroundColor: COLORS.orange, borderRadius: 7, marginLeft: 6, marginTop: 18 },
-  tagline: { color: COLORS.darkGray, marginTop: 15, fontSize: 16, textAlign: 'center', paddingHorizontal: 40 },
-  
-  formContainer: { 
-    padding: 30, marginTop: -60, backgroundColor: COLORS.white, 
-    borderRadius: 35, marginHorizontal: 25, elevation: 12, 
-    shadowColor: '#000', shadowOffset: {width: 0, height: 8}, 
-    shadowOpacity: 0.15, shadowRadius: 15 
-  },
-  title: { fontSize: 24, fontWeight: 'bold', color: COLORS.black, marginBottom: 30, textAlign: 'center' },
-  inputGroup: { width: '100%' },
-  label: { fontSize: 11, color: COLORS.textMuted, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 'bold' },
-  phoneInputContainer: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: COLORS.gray, paddingBottom: 10 },
-  countryPrefix: { fontSize: 18, color: COLORS.textDark, marginRight: 10, fontWeight: 'bold' },
-  phoneInput: { flex: 1, fontSize: 20, color: COLORS.black, fontWeight: 'bold' },
-  codeInput: { 
-    fontSize: 32, fontWeight: 'bold', color: COLORS.black, 
-    textAlign: 'center', borderBottomWidth: 2, borderBottomColor: COLORS.orange, 
-    paddingVertical: 15, letterSpacing: 10 
-  },
-  hint: { fontSize: 12, color: COLORS.textMuted, marginTop: 15, marginBottom: 25, textAlign: 'center' },
-  
-  button: { backgroundColor: COLORS.orange, padding: 18, borderRadius: 18, alignItems: 'center' },
-  buttonDisabled: { opacity: 0.7 },
-  buttonText: { color: COLORS.white, fontSize: 18, fontWeight: 'bold' },
-  switchButton: { marginTop: 20, alignItems: 'center' },
-  switchText: { color: COLORS.textMuted, fontWeight: '600', textDecorationLine: 'underline' },
-  
-  footer: { position: 'absolute', bottom: 30, left: 0, right: 0, alignItems: 'center' },
-  footerText: { color: COLORS.textMuted, fontSize: 12, marginBottom: 5, fontWeight: '600' },
-  copyright: { color: COLORS.textMuted, fontSize: 10 },
+  buttonDisabled: { opacity: 0.6 }
 });

@@ -91,7 +91,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
 # ============================================================
 class LoginRequest(BaseModel):
     phone: str
-    code: str  # Le code SMS (ex: 1234)
+    password: str  # Pour simuler le parcours réel Max it
 
 class RegisterRequest(BaseModel):
     phone: str
@@ -154,17 +154,16 @@ def get_stats():
 @app.post("/login")
 def login(request: LoginRequest):
     """
-    Simule une connexion Orange Max it.
+    Simule une connexion Orange Max it avec vérification d'identifiants.
     """
     users = load_users()
     user = next((u for u in users if u["phone"] == request.phone), None)
+    
     if not user:
-        user = {"phone": request.phone, "name": f"Client {request.phone[-4:]}", "created_at": datetime.now().isoformat()}
-        users.append(user)
-        save_users(users)
+        raise HTTPException(status_code=401, detail="Utilisateur non reconnu")
 
-    if not re.match(r'^\d{4,6}$', request.code):
-        raise HTTPException(status_code=400, detail="Code SMS invalide")
+    if user.get("password") != request.password:
+        raise HTTPException(status_code=401, detail="Mot de passe incorrect")
 
     token = create_token(user["phone"], user["name"])
     return TokenResponse(token=token, name=user["name"], phone=user["phone"])

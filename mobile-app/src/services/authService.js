@@ -3,9 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LOGIN_URL, REGISTER_URL } from '../constants/api';
 
 export const authService = {
-  login: async (phone, code) => {
+  login: async (phone, password) => {
     try {
-      const response = await axios.post(LOGIN_URL, { phone, code });
+      const response = await axios.post(LOGIN_URL, { phone, password });
       const { token, name } = response.data;
       
       // Sauvegarde du token et des infos user
