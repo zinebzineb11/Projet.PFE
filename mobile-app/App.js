@@ -85,6 +85,11 @@ export default function App() {
     setTimeout(() => {
       setIsProcessing(false);
       setShowSuccess(true);
+      
+      // On informe le chatbot de manière silencieuse (invisible pour l'utilisateur)
+      const signal = currentTab === 'Facture' ? "Paiement facture validé" : "Paiement validé";
+      sendMessage(signal, true);
+
       setTimeout(() => {
         setShowSuccess(false);
         setCurrentTab('Accueil');
@@ -94,13 +99,16 @@ export default function App() {
   };
 
   // --- SEND MESSAGE ---
-  const sendMessage = async (manualText = null) => {
+  const sendMessage = async (manualText = null, isSilent = false) => {
     const isManual = typeof manualText === 'string';
     const userText = isManual ? manualText : inputText;
 
     if (typeof userText !== 'string' || userText.trim() === '' || isLoading) return;
 
-    setMessages(prev => [...prev, { id: Date.now().toString(), text: userText, sender: 'user' }]);
+    if (!isSilent) {
+      setMessages(prev => [...prev, { id: Date.now().toString(), text: userText, sender: 'user' }]);
+    }
+    
     if (!isManual) setInputText('');
     setIsLoading(true);
 
@@ -113,13 +121,15 @@ export default function App() {
         executeActions(actions, setCurrentTab, setUserData, setCurrentStep, handleTransaction);
       }
 
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        text: botText,
-        sender: 'bot',
-        quick_replies: quick_replies || [],
-        originalQuery: userText,
-      }]);
+      if (botText && botText.trim() !== "") {
+        setMessages(prev => [...prev, {
+          id: (Date.now() + 1).toString(),
+          text: botText,
+          sender: 'bot',
+          quick_replies: quick_replies || [],
+          originalQuery: userText,
+        }]);
+      }
     } catch (error) {
       setMessages(prev => [...prev, {
         id: Date.now().toString(),

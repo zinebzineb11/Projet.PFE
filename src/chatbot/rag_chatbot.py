@@ -152,7 +152,19 @@ def get_llm_response(db, query: str, context: str = "Accueil", session_id: str =
     language = get_session_language(session_id)
     parcours = get_parcours_state(session_id)
 
-    if parcours.get("active") or is_recharge_trigger(query):
+    if "paiement validé" in query.lower() or "paiement facture validé" in query.lower():
+        if parcours.get("active"):
+            return handle_parcours(session_id, query, language)
+        else:
+            return {
+                "text": "", # Silence pour éviter les doublons
+                "quick_replies": [],
+                "actions": [],
+                "confidence": 1.0,
+                "sources": ["System"]
+            }
+
+    if parcours.get("active") or is_recharge_trigger(query) or is_facture_trigger(query):
         return handle_parcours(session_id, query, language)
 
     # ------------------------------------------------------------------

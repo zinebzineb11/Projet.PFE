@@ -104,7 +104,7 @@ RECHARGE_TRIGGERS = [
     "charji", "ncharji", "bghit ncharji",
     "credit", "crédit", "recharge ma ligne",
     "recharger mon credit", "charger",
-    "t3bi2a", "t3biya",
+    "t3bi2a", "t3biya"
 ]
 
 CONFIRM_KEYWORDS = [
@@ -118,7 +118,14 @@ CANCEL_KEYWORDS = [
     "retour", "cancel", "quitter",
 ]
 
-FAKE_API_URL = "http://localhost:8001/api/recharge"
+FACTURE_TRIGGERS = [
+    "facture", "payer facture", "nkhales lfactura",
+    "paiement facture", "mes factures", "facturati"
+]
+
+FAKE_API_RECHARGE_URL = "http://localhost:8001/api/recharge"
+FAKE_API_FACTURE_URL = "http://localhost:8001/api/facture"
+FAKE_API_PAYER_FACTURE_URL = "http://localhost:8001/api/facture/payer"
 
 # ---------------------------------------------------------------------------
 # MESSAGES (bilingual)
@@ -154,8 +161,8 @@ MESSAGES = {
         "Darija":   "Mzyan ! Daba nta f page dyal paiement.\nKml 3mer ma3loumatek dyal la carte :\n- Numéro dyal la carte\n- Smiytek\nW dghya click Payer.",
     },
     "success": {
-        "Français": "Recharge effectuée avec succès !\n\nNuméro    : {numero}\nPass      : {pass_label}\nMontant   : {montant} dh\nRéférence : {transaction_id}\n\nAutre chose que je peux faire pour vous ?",
-        "Darija":   "Recharge darti b najah !\n\nNuméro    : {numero}\nPass      : {pass_label}\nMontant   : {montant} dh\nRéférence : {transaction_id}\n\nChno kayan zid ?",
+        "Français": "Recharge effectuée avec succès !\n\nNuméro    : {numero}\nPass      : {pass_label}\nMontant   : {montant} dh\nRéférence : {transaction_id}\n\nQuel autre service voulez-vous ?",
+        "Darija":   "Recharge darti b najah !\n\nNuméro    : {numero}\nPass      : {pass_label}\nMontant   : {montant} dh\nRéférence : {transaction_id}\n\nQuel autre service vous voulez ?",
     },
     "api_failure": {
         "Français": "Le paiement a échoué. Vérifiez vos coordonnées et réessayez.",
@@ -176,6 +183,18 @@ MESSAGES = {
     "remind_step4": {
         "Français": "Choisissez le montant pour continuer.",
         "Darija":   "Aktar lmontant bach nkamlu.",
+    },
+    "ask_num_facture": {
+        "Français": "Quel est le numéro de ligne ou de contrat pour la facture ?",
+        "Darija":   "Chno howa nniméro dyal lcontract aw lkhet dyal lfactura ?",
+    },
+    "facture_found": {
+        "Français": "J'ai trouvé une facture de {montant} dh pour le numéro {numero}.\nSouhaitez-vous la payer maintenant ?",
+        "Darija":   "L9ina factura fiha {montant} dh f nniméro {numero}.\nBghiti tkhalesha daba ?",
+    },
+    "success_facture": {
+        "Français": "Paiement effectué avec succès !\n\nRéférence : {transaction_id}\nMontant : {montant} dh\n\nMerci de votre confiance. Quel autre service voulez-vous ?",
+        "Darija":   "Paiement daz b najah !\n\nRéférence : {transaction_id}\nMontant : {montant} dh\n\nChokran 3la ti9a dialkom. Chno akhor n9der ndir lik ?",
     },
 }
 
@@ -240,6 +259,12 @@ def is_recharge_trigger(message: str) -> bool:
     """Returns True if the message is asking for a recharge."""
     msg = message.lower().strip()
     return any(trigger in msg for trigger in RECHARGE_TRIGGERS)
+
+
+def is_facture_trigger(message: str) -> bool:
+    """Returns True if the message is asking for a bill payment."""
+    msg = message.lower().strip()
+    return any(trigger in msg for trigger in FACTURE_TRIGGERS)
 
 
 def is_cancel(message: str) -> bool:
@@ -312,19 +337,15 @@ def detect_all_fields(message: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def call_fake_recharge_api(numero: str, montant: str, pass_code: str) -> dict:
-    """
-    Calls the fake Orange API to simulate a recharge transaction.
-    Returns a dict with status and transaction_id.
-    """
+    """Calls the fake Orange API to simulate a recharge transaction."""
     try:
-        resp = requests.post(FAKE_API_URL, json={
+        resp = requests.post(FAKE_API_RECHARGE_URL, json={
             "numero": numero,
             "montant": montant,
             "pass_code": pass_code,
         }, timeout=3)
         return resp.json()
     except Exception:
-        # Simulate success locally if fake API is not running
         return {
             "status": "success",
             "transaction_id": f"RCH-2025-{random.randint(10000000, 99999999)}",
@@ -334,6 +355,27 @@ def call_fake_recharge_api(numero: str, montant: str, pass_code: str) -> dict:
             "timestamp": datetime.now().isoformat(),
             "message": f"Recharge {montant}dh effectuee",
         }
+
+
+def call_fake_facture_api(numero: str) -> dict:
+    """Fetches bill info from fake API."""
+    try:
+        resp = requests.get(f"{FAKE_API_FACTURE_URL}/{numero}", timeout=3)
+        return resp.json()
+    except Exception:
+        return {"numero": numero, "montant_du": 149.0, "statut": "impayee"}
+
+
+def call_fake_payer_facture_api(numero: str, montant: float) -> dict:
+    """Pays the bill via fake API."""
+    try:
+        resp = requests.post(FAKE_API_PAYER_FACTURE_URL, json={
+            "numero": numero,
+            "montant": montant,
+        }, timeout=3)
+        return resp.json()
+    except Exception:
+        return {"status": "success", "transaction_id": f"FAC-2025-{random.randint(1000, 9999)}"}
 
 # ---------------------------------------------------------------------------
 # MAIN HANDLER
@@ -353,6 +395,47 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
         reset_parcours(session_id)
         return {
             "text": MESSAGES["cancelled"][lang],
+            "quick_replies": SERVICE_QUICK_REPLIES[lang],
+            "actions": [],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    if "paiement validé" in message.lower() and state.get("active"):
+        api_result = call_fake_recharge_api(
+            state.get("numero", ""),
+            state.get("montant", ""),
+            state.get("pass_code", ""),
+        )
+        transaction_id = api_result.get("transaction_id", "RCH-CONFIRMED")
+        success_text = MESSAGES["success"][lang].format(
+            numero=state.get("numero", "N/A"),
+            pass_label=state.get("pass_label", "Standard"),
+            montant=state.get("montant", "0"),
+            transaction_id=transaction_id,
+        )
+        reset_parcours(session_id)
+        return {
+            "text": success_text,
+            "quick_replies": SERVICE_QUICK_REPLIES[lang],
+            "actions": [],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    if "paiement facture validé" in message.lower() and state.get("active"):
+        api_result = call_fake_payer_facture_api(
+            state.get("numero", ""),
+            state.get("facture_montant", 0)
+        )
+        transaction_id = api_result.get("transaction_id", "FAC-CONFIRMED")
+        success_text = MESSAGES["success_facture"][lang].format(
+            montant=state.get("facture_montant", "0"),
+            transaction_id=transaction_id,
+        )
+        reset_parcours(session_id)
+        return {
+            "text": success_text,
             "quick_replies": SERVICE_QUICK_REPLIES[lang],
             "actions": [],
             "confidence": 1.0,
@@ -398,6 +481,18 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
             "text": MESSAGES["ask_numero"][lang],
             "quick_replies": [],
             "actions": [{"type": "NAVIGATE", "data": {"target": "Recharge"}}],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    # --- START FACTURE ---
+    if is_facture_trigger(message) and not state.get("active"):
+        state.update({"active": True, "step": 10, "language": lang})
+        save_parcours_state(session_id, state)
+        return {
+            "text": MESSAGES["ask_num_facture"][lang],
+            "quick_replies": [],
+            "actions": [{"type": "NAVIGATE", "data": {"target": "Facture"}}],
             "confidence": 1.0,
             "sources": ["Parcours"],
         }
@@ -476,7 +571,56 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
             "sources": ["Parcours"],
         }
 
-    # --- STEP 5 : Waiting for confirmation ---
+    # --- STEP 10 : Waiting for Facture Number ---
+    if step == 10:
+        numero = validate_numero(message)
+        if not numero:
+            return {
+                "text": MESSAGES["invalid_numero"][lang],
+                "quick_replies": [],
+                "actions": [],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+        
+        # Simulate API check
+        facture = call_fake_facture_api(numero)
+        state.update({
+            "numero": numero,
+            "facture_montant": facture["montant_du"],
+            "step": 11
+        })
+        save_parcours_state(session_id, state)
+        
+        return {
+            "text": MESSAGES["facture_found"][lang].format(
+                montant=facture["montant_du"],
+                numero=numero
+            ),
+            "quick_replies": [{"label": "Payer maintenant", "value": "payer"}],
+            "actions": [
+                {"type": "SET_FIELDS", "data": {"num": numero, "montant": str(facture["montant_du"])}}
+            ],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    # --- STEP 11 : Waiting for confirmation to go to Payment screen ---
+    if step == 11:
+        if is_confirm(message) or "payer" in message.lower():
+            state["step"] = 12 # Final waiting for signal
+            save_parcours_state(session_id, state)
+            return {
+                "text": MESSAGES["ask_payment"][lang],
+                "quick_replies": [],
+                "actions": [
+                    {"type": "NAVIGATE", "data": {"target": "Paiement"}}
+                ],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+
+    # --- STEP 5 : Waiting for confirmation (RECHARGE) ---
     if step == 5:
         api_result = call_fake_recharge_api(
             state.get("numero", ""),
@@ -495,10 +639,7 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
             reset_parcours(session_id)
             return {
                 "text": success_text,
-                "quick_replies": [
-                    {"label": "Nouvelle recharge", "value": "recharge"},
-                    {"label": "Retour accueil",    "value": "accueil"},
-                ],
+                "quick_replies": SERVICE_QUICK_REPLIES[lang],
                 "actions": [{"type": "CONFIRM_PAYMENT", "data": {}}],
                 "confidence": 1.0,
                 "sources": ["Parcours"],
