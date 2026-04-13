@@ -204,8 +204,8 @@ def chat_endpoint(request: ChatRequest, user: dict = Depends(get_current_user)):
             actions=actions,
             quick_replies=quick_replies,
             session_id=request.session_id,
-            confidence=result["confidence"],
-            sources=result["sources"]
+            confidence=result.get("confidence", 1.0),
+            sources=result.get("sources", [])
         )
     except Exception as e:
         import traceback

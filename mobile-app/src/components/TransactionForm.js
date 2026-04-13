@@ -5,6 +5,11 @@ import {
 } from 'react-native';
 import { COLORS } from '../constants/theme';
 
+const ORANGE_COLOR = '#FF7900';
+const BLACK = '#000000';
+const GREY = '#CCCCCC';
+const LIGHT_GREY = '#F6F6F6';
+
 export const TransactionForm = ({ 
   currentTab, userData, setUserData, handleTransaction, isProcessing,
   step, setStep, setCurrentTab
@@ -15,12 +20,6 @@ export const TransactionForm = ({
     setIsWallet(currentTab === 'Wallet');
     if (currentTab === 'Wallet') setStep(1); 
   }, [currentTab]);
-
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [isPaymentSelected, setIsPaymentSelected] = useState(false);
-  const [cardData, setCardData] = useState({ holder: '', number: '', expiry: '', cvv: '' });
-  const [smsCode, setSmsCode] = useState('');
 
   const isFacture = currentTab === 'Facture';
 
@@ -105,7 +104,30 @@ export const TransactionForm = ({
     },
   ];
 
-  const handleNext = () => setStep(step + 1);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [isPaymentSelected, setIsPaymentSelected] = useState(true);
+  const [cardData, setCardData] = useState({ holder: '', number: '', expiry: '', cvv: '' });
+  const [smsCode, setSmsCode] = useState('');
+
+  useEffect(() => {
+    if (userData.pass && !isFacture) {
+      const cat = categories.find(c => c.code === userData.pass);
+      if (cat) setSelectedCategory(cat);
+    }
+  }, [userData.pass]);
+
+
+  const handleNext = () => {
+    if (isFacture) {
+      if (step === 1) setStep(2); // ID -> Payment Choice
+      else if (step === 2) setStep(3); // Payment Choice -> Card
+      else if (step === 3) setStep(4); // Card -> SMS
+    } else {
+      setStep(step + 1);
+    }
+  };
+  
   const handleBack = () => setStep(step - 1);
 
   const selectCategory = (cat) => {
@@ -124,40 +146,67 @@ export const TransactionForm = ({
 
   // ─── RENDERS ────────────────────────────────────────────────────
 
+
+
+  // ─── IDENTIFICATION ────────────────────────────────────────────
   const renderIdentification = () => (
     <View style={styles.content}>
-      <Text style={styles.breadcrumb}>Accueil {'>'} <Text style={{fontWeight: '900'}}>{isFacture ? 'Payer ma facture' : 'Recharger ma ligne'}</Text></Text>
-      <Text style={styles.mainTitle}>{isFacture ? 'Payer ma facture' : 'Recharger ma ligne'}</Text>
-      <View style={styles.divider} />
-      <Text style={styles.sectionTitle}>Saisissez vos informations</Text>
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>{isFacture ? 'Numéro de ligne Internet / Fixe' : 'Numéro à recharger'}</Text>
-        <TextInput 
-          style={styles.textInput}
-          value={userData.num}
-          onChangeText={(t) => setUserData(prev => ({...prev, num: t}))}
-          placeholder={isFacture ? '0522XXXXXX' : '06XXXXXXXX'}
-        />
+      <View style={styles.orangeHeader}>
+        <View style={styles.orangeLogoBox}>
+           <Text style={styles.orangeLogoText}>orange</Text>
+        </View>
       </View>
-      {isFacture && (
+
+      <Text style={styles.breadcrumb}>Accueil {'>'} <Text style={{fontWeight: 'bold', color: '#000'}}>{isFacture ? 'Payer ma facture' : 'Recharger ma ligne'}</Text></Text>
+      <Text style={styles.mainTitle}>{isFacture ? 'Paiement de facture' : 'Recharger ma ligne'}</Text>
+      <View style={styles.orangeDivider} />
+      
+      <View style={styles.formContainer}>
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Adresse e-mail</Text>
+          <Text style={styles.label}>{isFacture ? 'Numéro de ligne Internet / Fixe' : 'Numéro à recharger'}</Text>
           <TextInput 
-            style={styles.textInput}
-            value={userData.email}
-            onChangeText={(t) => setUserData(prev => ({...prev, email: t}))}
-            placeholder="votre@email.com"
+            style={styles.orangeInput}
+            value={userData.num}
+            onChangeText={(t) => setUserData(prev => ({...prev, num: t}))}
+            placeholder={isFacture ? '0522XXXXXX' : '06XXXXXXXX'}
+            placeholderTextColor="#999"
+            keyboardType="number-pad"
           />
         </View>
-      )}
 
-      <TouchableOpacity 
-        style={[styles.nextButton, !userData.num && styles.disabledBtn]} 
-        onPress={handleNext}
-        disabled={!userData.num}
-      >
-        <Text style={styles.nextText}>Continuer</Text>
-      </TouchableOpacity>
+        {isFacture && (
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Adresse e-mail</Text>
+            <TextInput 
+              style={styles.orangeInput}
+              value={userData.email}
+              onChangeText={(t) => setUserData(prev => ({...prev, email: t}))}
+              placeholder="votre@email.com"
+              placeholderTextColor="#999"
+              keyboardType="email-address"
+            />
+          </View>
+        )}
+
+        {isFacture && userData.montant && (
+          <View style={styles.billRecapBox}>
+            <Text style={styles.billRecapLabel}>Montant de votre facture :</Text>
+            <Text style={styles.billRecapValue}>{userData.montant} DH</Text>
+          </View>
+        )}
+
+        <View style={styles.buttonContainer}>
+          <TouchableOpacity 
+            style={[styles.orangePrimaryBtn, (!userData.num || (isFacture && !userData.email)) && styles.orangeDisabledBtn]} 
+            onPress={handleNext}
+            disabled={!userData.num || (isFacture && !userData.email)}
+          >
+            <Text style={styles.orangeBtnText}>
+              {isFacture ? (userData.montant ? ' PAYER MAINTENANT' : 'CONSULTER') : 'SUIVANT'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </View>
   );
 
@@ -292,26 +341,35 @@ export const TransactionForm = ({
   // ─── PAYMENT CHOICE ────────────────────────────────────────────
   const renderPaymentChoice = () => (
     <View style={styles.content}>
+      <View style={styles.orangeHeader}>
+        <View style={styles.orangeLogoBox}>
+           <Text style={styles.orangeLogoText}>orange</Text>
+        </View>
+      </View>
       <Text style={styles.breadcrumb}>Accueil {'>'} Mode de paiement</Text>
       <Text style={styles.mainTitle}>Mode de paiement</Text>
-      <View style={styles.divider} />
-      <TouchableOpacity style={styles.paymentMethod} onPress={() => setIsPaymentSelected(true)}>
-        <View style={[styles.radio, isPaymentSelected && styles.radioSelected]}>
-          {isPaymentSelected && <View style={styles.radioInner} />}
+      <View style={styles.orangeDivider} />
+      
+      <View style={styles.formContainer}>
+        <TouchableOpacity style={styles.paymentMethod} onPress={() => setIsPaymentSelected(true)}>
+          <View style={[styles.radio, isPaymentSelected && styles.radioSelected]}>
+            {isPaymentSelected && <View style={[styles.radioInner, {backgroundColor: ORANGE_COLOR}]} />}
+          </View>
+          <Text style={styles.paymentText}>Carte bancaire marocaine</Text>
+        </TouchableOpacity>
+        
+        <View style={styles.buttonRow}>
+          <TouchableOpacity style={styles.orangeOutlineBtn} onPress={handleBack}>
+            <Text style={styles.orangeOutlineBtnText}>PRÉCÉDENT</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.orangePrimaryBtn, {flex: 1}, !isPaymentSelected && styles.orangeDisabledBtn]} 
+            onPress={handleNext}
+            disabled={!isPaymentSelected}
+          >
+            <Text style={styles.orangeBtnText}>CONTINUER</Text>
+          </TouchableOpacity>
         </View>
-        <Text style={styles.paymentText}>Carte bancaire marocaine</Text>
-      </TouchableOpacity>
-      <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.outlineBtn} onPress={handleBack}>
-          <Text style={styles.outlineBtnText}>Précédent</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.primaryBtn, !isPaymentSelected && styles.disabledBtn]} 
-          onPress={handleNext}
-          disabled={!isPaymentSelected}
-        >
-          <Text style={styles.solidBtnText}>Continuer</Text>
-        </TouchableOpacity>
       </View>
     </View>
   );
@@ -319,39 +377,49 @@ export const TransactionForm = ({
   // ─── CARD DETAILS ──────────────────────────────────────────────
   const renderCardDetails = () => (
     <View style={styles.content}>
+      <View style={styles.orangeHeader}>
+        <View style={styles.orangeLogoBox}>
+           <Text style={styles.orangeLogoText}>orange</Text>
+        </View>
+      </View>
       <Text style={styles.breadcrumb}>Accueil {'>'} Paiement</Text>
       <Text style={styles.mainTitle}>Saisie Carte</Text>
-      <View style={styles.divider} />
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Nom du titulaire</Text>
-        <TextInput 
-          style={styles.textInput} 
-          placeholder="EX: MOHAMED ALAMI" 
-          value={cardData.holder}
-          onChangeText={(t) => setCardData({...cardData, holder: t})}
-        />
-      </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Numéro de carte</Text>
-        <TextInput 
-          style={styles.textInput} 
-          placeholder="XXXX XXXX XXXX XXXX" 
-          keyboardType="number-pad"
-          value={cardData.number}
-          onChangeText={(t) => setCardData({...cardData, number: t})}
-        />
-      </View>
-      <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.outlineBtn} onPress={handleBack}>
-          <Text style={styles.outlineBtnText}>Précédent</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.primaryBtn, (!cardData.number || !cardData.holder) && styles.disabledBtn]} 
-          onPress={handleNext}
-          disabled={!cardData.number || !cardData.holder}
-        >
-          <Text style={styles.solidBtnText}>Payer</Text>
-        </TouchableOpacity>
+      <View style={styles.orangeDivider} />
+      
+      <View style={styles.formContainer}>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Nom du titulaire</Text>
+          <TextInput 
+            style={styles.orangeInput} 
+            placeholder="EX: MOHAMED ALAMI" 
+            value={cardData.holder}
+            onChangeText={(t) => setCardData({...cardData, holder: t})}
+            placeholderTextColor="#999"
+          />
+        </View>
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Numéro de carte</Text>
+          <TextInput 
+            style={styles.orangeInput} 
+            placeholder="XXXX XXXX XXXX XXXX" 
+            keyboardType="number-pad"
+            value={cardData.number}
+            onChangeText={(t) => setCardData({...cardData, number: t})}
+            placeholderTextColor="#999"
+          />
+        </View>
+        <View style={styles.buttonRow}>
+          <TouchableOpacity style={styles.orangeOutlineBtn} onPress={handleBack}>
+            <Text style={styles.orangeOutlineBtnText}>PRÉCÉDENT</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.orangePrimaryBtn, {flex: 1}, (!cardData.number || !cardData.holder) && styles.orangeDisabledBtn]} 
+            onPress={handleNext}
+            disabled={!cardData.number || !cardData.holder}
+          >
+            <Text style={styles.orangeBtnText}>PAYER</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -359,28 +427,37 @@ export const TransactionForm = ({
   // ─── SMS AUTH ──────────────────────────────────────────────────
   const renderSmsAuth = () => (
     <View style={styles.content}>
+      <View style={styles.orangeHeader}>
+        <View style={styles.orangeLogoBox}>
+           <Text style={styles.orangeLogoText}>orange</Text>
+        </View>
+      </View>
       <Text style={styles.breadcrumb}>Authentification 3D Secure</Text>
       <Text style={styles.mainTitle}>Code SMS</Text>
-      <View style={styles.divider} />
-      <View style={styles.secureContainer}>
-         <Text style={styles.secureIcon}>🔒</Text>
-         <Text style={styles.secureText}>Un code a été envoyé au numéro lié à votre carte.</Text>
+      <View style={styles.orangeDivider} />
+      
+      <View style={styles.formContainer}>
+        <View style={styles.secureContainer}>
+           <Text style={styles.secureIcon}>🔒</Text>
+           <Text style={styles.secureText}>Un code a été envoyé au numéro lié à votre carte.</Text>
+        </View>
+        <TextInput 
+          style={[styles.orangeInput, {textAlign: 'center', fontSize: 24, marginBottom: 30, height: 60}]}
+          placeholder="000000"
+          maxLength={6}
+          keyboardType="number-pad"
+          value={smsCode}
+          onChangeText={setSmsCode}
+          placeholderTextColor="#999"
+        />
+        <TouchableOpacity 
+          style={[styles.orangePrimaryBtn, (smsCode.length < 4 || isProcessing) && styles.orangeDisabledBtn]} 
+          onPress={handleTransaction}
+          disabled={smsCode.length < 4 || isProcessing}
+        >
+          {isProcessing ? <ActivityIndicator color="#FFF" /> : <Text style={styles.orangeBtnText}>CONFIRMER</Text>}
+        </TouchableOpacity>
       </View>
-      <TextInput 
-        style={[styles.textInput, {textAlign: 'center', fontSize: 24, marginBottom: 30}]}
-        placeholder="000000"
-        maxLength={6}
-        keyboardType="number-pad"
-        value={smsCode}
-        onChangeText={setSmsCode}
-      />
-      <TouchableOpacity 
-        style={[styles.primaryBtn, {width: '100%'}, (smsCode.length < 4 || isProcessing) && styles.disabledBtn]} 
-        onPress={handleTransaction}
-        disabled={smsCode.length < 4 || isProcessing}
-      >
-        {isProcessing ? <ActivityIndicator color="#FFF" /> : <Text style={styles.solidBtnText}>Confirmer</Text>}
-      </TouchableOpacity>
     </View>
   );
 
@@ -459,14 +536,26 @@ export const TransactionForm = ({
     <View style={styles.container}>
       {currentTab === 'Fibre' ? renderFibre() : isWallet ? renderWallet() : (
         <>
-          {step === 1 && renderIdentification()}
-          {step === 2 && renderCatalog()}
-          {step === 3 && renderPassDetails()}
-          {step === 4 && renderPaymentChoice()}
+          {/* Flow logic based on currentTab */}
+          {currentTab === 'Facture' ? (
+            <>
+              {step === 1 && renderIdentification()}
+              {step === 2 && renderPaymentChoice()}
+              {step === 3 && renderCardDetails()}
+              {step === 4 && renderSmsAuth()}
+            </>
+          ) : (
+            <>
+              {step === 1 && renderIdentification()}
+              {step === 2 && renderCatalog()}
+              {step === 3 && renderPassDetails()}
+              {step === 4 && renderPaymentChoice()}
+              {step === 5 && renderCardDetails()}
+              {step === 6 && renderSmsAuth()}
+            </>
+          )}
         </>
       )}
-      {step === 5 && renderCardDetails()}
-      {step === 6 && renderSmsAuth()}
     </View>
   );
 };
@@ -474,20 +563,82 @@ export const TransactionForm = ({
 // ─── STYLES ────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF' },
-  content: { padding: 25 },
-  breadcrumb: { fontSize: 13, marginBottom: 15, color: '#999' },
-  mainTitle: { fontSize: 34, fontWeight: '900', marginBottom: 20, color: '#1A1A1A' },
-  divider: { height: 1.5, backgroundColor: '#EEE', marginBottom: 25 },
-  sectionTitle: { fontSize: 22, fontWeight: 'bold', marginBottom: 20, color: '#1A1A1A' },
-  subText: { fontSize: 14, color: '#666', marginBottom: 20 },
+  content: { padding: 0 },
+  breadcrumb: { fontSize: 12, marginBottom: 15, color: '#666', paddingHorizontal: 20, marginTop: 10 },
+  mainTitle: { fontSize: 24, fontWeight: 'bold', marginBottom: 10, color: '#000', paddingHorizontal: 20 },
+  orangeHeader: {
+    height: 60,
+    backgroundColor: '#000',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  orangeLogoBox: {
+    width: 40,
+    height: 40,
+    backgroundColor: ORANGE_COLOR,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  orangeLogoText: {
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  orangeDivider: {
+    height: 1,
+    backgroundColor: '#EEE',
+    marginHorizontal: 0,
+    marginBottom: 20,
+  },
+  formContainer: {
+    paddingHorizontal: 20,
+  },
   inputGroup: { marginBottom: 20 },
-  label: { fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: '#1A1A1A' },
-  textInput: { borderWidth: 1, borderColor: '#CCC', padding: 12, fontSize: 16 },
+  label: { fontSize: 14, fontWeight: 'bold', marginBottom: 8, color: '#000' },
+  orangeInput: { 
+    height: 45,
+    borderWidth: 1, 
+    borderColor: GREY, 
+    paddingHorizontal: 15, 
+    fontSize: 15,
+    backgroundColor: '#FFF',
+    color: '#000',
+  },
+  buttonContainer: {
+    marginTop: 10,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    marginTop: 15,
+  },
+  orangePrimaryBtn: {
+    backgroundColor: ORANGE_COLOR,
+    height: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  orangeDisabledBtn: {
+    backgroundColor: GREY,
+  },
+  orangeBtnText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 16,
+    letterSpacing: 1,
+  },
   
   // Buttons
-  buttonRow: { flexDirection: 'row', marginTop: 20 },
-  outlineBtn: { borderWidth: 2, borderColor: '#000', padding: 12, marginRight: 10, minWidth: 100, alignItems: 'center' },
-  outlineBtnText: { fontWeight: 'bold' },
+  orangeOutlineBtn: { 
+    borderWidth: 1.5, 
+    borderColor: '#000', 
+    padding: 12, 
+    marginRight: 10, 
+    minWidth: 100, 
+    alignItems: 'center',
+    height: 50,
+    justifyContent: 'center'
+  },
+  orangeOutlineBtnText: { fontWeight: 'bold', fontSize: 13 },
   solidBtnText: { color: '#FFF', fontWeight: 'bold' },
   primaryBtn: { backgroundColor: '#000', padding: 15, alignItems: 'center' },
   disabledBtn: { backgroundColor: '#EEE' },
@@ -671,7 +822,30 @@ const styles = StyleSheet.create({
   paymentText: { fontWeight: 'bold' },
   secureContainer: { backgroundColor: '#F9F9F9', padding: 15, borderRadius: 8, flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
   secureIcon: { fontSize: 24, marginRight: 10 },
-  secureText: { flex: 1, fontSize: 12, color: '#666' }
+  secureText: { flex: 1, fontSize: 12, color: '#666' },
+  
+  // Bill Recap
+  billRecapBox: {
+    backgroundColor: '#F8F8F8',
+    padding: 18,
+    borderLeftWidth: 4,
+    borderLeftColor: ORANGE_COLOR,
+    marginBottom: 25,
+    marginTop: 10,
+    borderRadius: 4,
+  },
+  billRecapLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 6,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  billRecapValue: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: '#000',
+  },
 });
 
 export default memo(TransactionForm);

@@ -60,7 +60,7 @@ export const ChatAssistant = ({
 }) => {
   const flatListRef = useRef(null);
   
-  const pan = useRef(new Animated.ValueXY({ x: SCREEN_WIDTH - 85, y: SCREEN_HEIGHT - 250 })).current;
+  const pan = useRef(new Animated.ValueXY({ x: SCREEN_WIDTH - 85, y: SCREEN_HEIGHT - 180 })).current;
   const isMoved = useRef(false);
 
   const panResponder = useRef(

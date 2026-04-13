@@ -8,7 +8,7 @@ import { COLORS } from '../constants/theme';
 import { authService } from '../services/authService';
 
 export const LoginScreen = ({ onLoginSuccess }) => {
-  const [step, setStep] = useState(1); // 1: Identifiant, 2: Mot de passe
+  const [step, setStep] = useState(1); 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -16,7 +16,7 @@ export const LoginScreen = ({ onLoginSuccess }) => {
 
   const handleNextStep = () => {
     if (!identifier || identifier.length < 10) {
-      Alert.alert("Erreur", "Entre ton numéro de ligne ou e-mail valide.");
+      Alert.alert("Erreur", "Veuillez entrer un numéro de ligne valide.");
       return;
     }
     setStep(2);
@@ -24,7 +24,7 @@ export const LoginScreen = ({ onLoginSuccess }) => {
 
   const handleLogin = async () => {
     if (!password) {
-      Alert.alert("Erreur", "Entre ton mot de passe.");
+      Alert.alert("Erreur", "Veuillez entrer votre mot de passe.");
       return;
     }
 
@@ -33,8 +33,7 @@ export const LoginScreen = ({ onLoginSuccess }) => {
       await authService.login(identifier, password);
       onLoginSuccess();
     } catch (error) {
-      const errorMsg = error.response?.data?.detail || "Vérifiez vos identifiants.";
-      Alert.alert("Connexion échouée", errorMsg);
+      Alert.alert("Connexion échouée", "Vérifiez vos identifiants.");
     } finally {
       setIsLoading(false);
     }
@@ -60,7 +59,7 @@ export const LoginScreen = ({ onLoginSuccess }) => {
             <Text style={styles.mainTitle}>Entre ton identifiant "Max it"</Text>
             <TextInput
               style={styles.input}
-              placeholder="Numéro de ligne ou e-..."
+              placeholder="Numéro de ligne ou e-mail"
               value={identifier}
               onChangeText={setIdentifier}
               keyboardType="email-address"
@@ -85,15 +84,10 @@ export const LoginScreen = ({ onLoginSuccess }) => {
                 placeholderTextColor="#999"
               />
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
-                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={24} color="black" />
+                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={22} color="black" />
               </TouchableOpacity>
             </View>
             
-            <TouchableOpacity style={styles.rememberMe}>
-               <View style={styles.checkbox} />
-               <Text style={styles.rememberText}>Se souvenir de moi</Text>
-            </TouchableOpacity>
-
             <TouchableOpacity style={styles.linkContainer}>
               <Text style={styles.linkLabel}>J'ai oublié mon mot de passe</Text>
             </TouchableOpacity>
@@ -129,7 +123,7 @@ const styles = StyleSheet.create({
   identifierPreview: { fontSize: 18, color: 'black', marginBottom: 5 },
   input: {
     borderBottomWidth: 2,
-    borderBottomColor: '#FF6600', // Orange Maroc
+    borderBottomColor: '#FF6600', 
     fontSize: 22,
     paddingVertical: 10,
     color: 'black',
@@ -138,15 +132,12 @@ const styles = StyleSheet.create({
   eyeIcon: { position: 'absolute', right: 0, bottom: 15 },
   linkContainer: { marginTop: 40 },
   linkLabel: { color: 'black', fontSize: 14, fontWeight: 'bold' },
-  rememberMe: { flexDirection: 'row', alignItems: 'center', marginTop: 20 },
-  checkbox: { width: 20, height: 20, borderWidth: 1, borderColor: '#ccc', borderRadius: 4, marginRight: 10 },
-  rememberText: { color: '#666', fontSize: 14 },
   footer: { position: 'absolute', bottom: 40, right: 30 },
   nextButton: {
     width: 65,
     height: 65,
     borderRadius: 32.5,
-    backgroundColor: '#E0E0E0', // Gris clair comme sur le screen
+    backgroundColor: '#E0E0E0', 
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 4,

@@ -1,9 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, Platform, StatusBar } from 'react-native';
 import { COLORS } from '../constants/theme';
 import { TouchableOpacity } from 'react-native';
 
 export const Header = ({ currentTab, user, onLogout }) => {
+
   const getInitials = (name) => {
     if (!name) return "U";
     return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
@@ -33,7 +34,12 @@ export const Header = ({ currentTab, user, onLogout }) => {
 };
 
 const styles = StyleSheet.create({
-  header: { backgroundColor: COLORS.black, padding: 20, paddingTop: 10 },
+  header: { 
+    backgroundColor: COLORS.black, 
+    paddingHorizontal: 20, 
+    paddingBottom: 15, 
+    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 15 
+  },
   headerContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerLeft: {},
   headerTop: { flexDirection: 'row', alignItems: 'center' },

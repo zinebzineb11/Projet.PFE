@@ -145,6 +145,7 @@ def get_llm_response(db, query: str, context: str = "Accueil", session_id: str =
     # ------------------------------------------------------------------
     from src.chatbot.parcours_service import (
         is_recharge_trigger,
+        is_facture_trigger,
         get_parcours_state,
         handle_parcours,
     )
@@ -165,7 +166,12 @@ def get_llm_response(db, query: str, context: str = "Accueil", session_id: str =
             }
 
     if parcours.get("active") or is_recharge_trigger(query) or is_facture_trigger(query):
-        return handle_parcours(session_id, query, language)
+        parcours_result = handle_parcours(session_id, query, language)
+        if parcours_result is not None:
+            add_to_history(session_id, "user", query)
+            add_to_history(session_id, "assistant", parcours_result.get("text", ""))
+            return parcours_result
+        # None = parcours didn't handle it → fall through to RAG
 
     # ------------------------------------------------------------------
     # NORMAL RAG + LLM FLOW

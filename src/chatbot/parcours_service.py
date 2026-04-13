@@ -160,6 +160,22 @@ MESSAGES = {
         "Français": "Parfait ! Vous êtes sur la page de paiement.\nVeuillez remplir vos coordonnées bancaires :\n- Numéro de carte\n- Nom du titulaire\nPuis appuyez sur Payer.",
         "Darija":   "Mzyan ! Daba nta f page dyal paiement.\nKml 3mer ma3loumatek dyal la carte :\n- Numéro dyal la carte\n- Smiytek\nW dghya click Payer.",
     },
+    "ask_num_facture": {
+        "Français": "Veuillez saisir le **numéro de ligne** concerné par la facture (ex: 0522XXXXXX ou 06XXXXXXXX) :",
+        "Darija": "3afak dkhl **nmrat lkhat** li bghiti tkhles lix lfactura (mital: 0522XXXXXX):"
+    },
+    "ask_email_facture": {
+        "Français": "C'est noté. Maintenant, veuillez saisir votre **adresse e-mail** pour recevoir votre reçu de paiement immédiatement :",
+        "Darija": "Mzian. Daba 3afak dkhl **l'adresse e-mail** dyalk bach nsifto lik lwasl dyal lkhlass :"
+    },
+    "invalid_email": {
+        "Français": "❌ Adresse e-mail invalide. Veuillez saisir une adresse correcte (ex: nom@domaine.com).",
+        "Darija": "❌ L'email li dkhlti machi hwa hadak. 3afak dkhl email s7i7 :"
+    },
+    "facture_found": {
+        "Français": "J'ai trouvé une facture de **{montant} DH** pour le numéro {numero}.\nSouhaitez-vous la régler maintenant ?",
+        "Darija": "L9it wahed lfactura fiha **{montant} DH** dyal nnmra {numero}.\nBghiti tkhllesha daba ?",
+    },
     "success": {
         "Français": "Recharge effectuée avec succès !\n\nNuméro    : {numero}\nPass      : {pass_label}\nMontant   : {montant} dh\nRéférence : {transaction_id}\n\nQuel autre service voulez-vous ?",
         "Darija":   "Recharge darti b najah !\n\nNuméro    : {numero}\nPass      : {pass_label}\nMontant   : {montant} dh\nRéférence : {transaction_id}\n\nQuel autre service vous voulez ?",
@@ -387,21 +403,44 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
     Reads the current step from Redis, processes the message, updates state,
     and returns the exact response dict for that step.
     """
-    state = get_parcours_state(session_id)
-    lang = language if language in ("Français", "Darija") else "Darija"
+    state     = get_parcours_state(session_id)
+    is_active = state.get("active", False)
+    step      = state.get("step", 0)
+    lang      = language if language in ("Français", "Darija") else "Darija"
 
-    # --- CANCEL at any step ---
-    if is_cancel(message) and state.get("active"):
+    # --- 1. Global Commands (Cancel, Correction) ---
+    if is_cancel(message):
         reset_parcours(session_id)
         return {
             "text": MESSAGES["cancelled"][lang],
             "quick_replies": SERVICE_QUICK_REPLIES[lang],
-            "actions": [],
+            "actions": [{"type": "NAVIGATE", "data": {"target": "Accueil"}}],
             "confidence": 1.0,
-            "sources": ["Parcours"],
         }
 
-    if "paiement validé" in message.lower() and state.get("active"):
+    # Detect if user is asking for a DIFFERENT service (Cas 1)
+    if is_active:
+        if step < 10 and is_facture_trigger(message): # In Recharge, asks for Facture
+            reset_parcours(session_id)
+            return handle_parcours(session_id, message, language)
+        if step >= 10 and is_recharge_trigger(message): # In Facture, asks for Recharge
+            reset_parcours(session_id)
+            return handle_parcours(session_id, message, language)
+
+    # Detect if user is correcting a number (Cas 2)
+    new_num = validate_numero(message)
+    if is_active and new_num and step > 2:
+        state.update({"numero": new_num, "step": 3})
+        save_parcours_state(session_id, state)
+        return {
+            "text": f"D'accord, j'ai mis à jour le numéro : {new_num}. " + MESSAGES["ask_pass"][lang],
+            "quick_replies": PASS_QUICK_REPLIES,
+            "actions": [{"type": "SET_FIELDS", "data": {"num": new_num}}],
+            "confidence": 1.0
+        }
+
+    # --- 2. Step Logic ---
+    if "paiement validé" in message.lower() and is_active:
         api_result = call_fake_recharge_api(
             state.get("numero", ""),
             state.get("montant", ""),
@@ -442,51 +481,19 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
             "sources": ["Parcours"],
         }
 
-    step = state.get("step", 0)
-
-    # --- STEP 1 : Recharge triggered ---
-    if not state.get("active") or step == 0:
-        # Try to detect all fields at once
-        fields = detect_all_fields(message)
-        if fields["numero"] and fields["pass"] and fields["montant"]:
-            # User gave everything — skip to payment
-            state.update({
-                "active": True,
-                "step": 5,
-                "language": lang,
-                "numero": fields["numero"],
-                "pass_code": fields["pass"]["code"],
-                "pass_label": fields["pass"]["label"],
-                "montant": fields["montant"],
-            })
-            save_parcours_state(session_id, state)
-            return {
-                "text": MESSAGES["ask_payment"][lang],
-                "quick_replies": [],
-                "actions": [
-                    {"type": "SET_FIELDS", "data": {
-                        "num": fields["numero"],
-                        "pass": fields["pass"]["code"],
-                        "montant": fields["montant"],
-                    }},
-                    {"type": "NAVIGATE", "data": {"target": "Paiement"}},
-                ],
-                "confidence": 1.0,
-                "sources": ["Parcours"],
-            }
-
-        state.update({"active": True, "step": 2, "language": lang})
-        save_parcours_state(session_id, state)
+    # 1. CANCEL/STOP: Global priority
+    if is_cancel(message):
+        reset_parcours(session_id)
         return {
-            "text": MESSAGES["ask_numero"][lang],
-            "quick_replies": [],
-            "actions": [{"type": "NAVIGATE", "data": {"target": "Recharge"}}],
+            "text": MESSAGES["cancelled"][lang],
+            "quick_replies": SERVICE_QUICK_REPLIES[lang],
             "confidence": 1.0,
-            "sources": ["Parcours"],
+            "sources": ["System"]
         }
 
-    # --- START FACTURE ---
-    if is_facture_trigger(message) and not state.get("active"):
+    # 2. TRIGGER CHECKS: Switch flows or start new one
+    # Start Facture
+    if is_facture_trigger(message):
         state.update({"active": True, "step": 10, "language": lang})
         save_parcours_state(session_id, state)
         return {
@@ -497,78 +504,104 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
             "sources": ["Parcours"],
         }
 
-    # --- STEP 2 : Waiting for numero ---
-    if step == 2:
-        numero = validate_numero(message)
-        if not numero:
+    # Start Recharge (only if not already in a flow, or if explicit trigger)
+    if not is_active or is_recharge_trigger(message):
+        if is_recharge_trigger(message):
+            fields = detect_all_fields(message)
+            # Full command: numero + pass + montant in one message
+            if fields["numero"] and fields["pass"] and fields["montant"]:
+                state.update({
+                    "active": True, "step": 5, "language": lang,
+                    "numero": fields["numero"], "pass_code": fields["pass"]["code"],
+                    "pass_label": fields["pass"]["label"], "montant": fields["montant"]
+                })
+                save_parcours_state(session_id, state)
+                return {
+                    "text": MESSAGES["ask_payment"][lang],
+                    "actions": [
+                        {"type": "SET_FIELDS", "data": {"num": fields["numero"], "montant": fields["montant"]}},
+                        {"type": "NAVIGATE", "data": {"target": "PaiementRecharge"}}
+                    ],
+                    "confidence": 1.0,
+                    "sources": ["Parcours"],
+                }
+
+            # Partial: numéro detected in trigger message
+            if fields["numero"]:
+                state.update({"active": True, "step": 3, "language": lang, "numero": fields["numero"]})
+                save_parcours_state(session_id, state)
+                return {
+                    "text": MESSAGES["ask_pass"][lang],
+                    "quick_replies": PASS_QUICK_REPLIES,
+                    "actions": [
+                        {"type": "NAVIGATE", "data": {"target": "Pass"}},
+                        {"type": "SET_FIELDS", "data": {"num": fields["numero"]}}
+                    ],
+                    "confidence": 1.0,
+                    "sources": ["Parcours"],
+                }
+
+            # Just the trigger word, no number yet
+            state.update({"active": True, "step": 2, "language": lang})
+            save_parcours_state(session_id, state)
             return {
-                "text": MESSAGES["invalid_numero"][lang],
-                "quick_replies": [],
-                "actions": [],
+                "text": MESSAGES["ask_numero"][lang],
+                "actions": [{"type": "NAVIGATE", "data": {"target": "Recharge"}}],
                 "confidence": 1.0,
                 "sources": ["Parcours"],
             }
-        state["numero"] = numero
-        state["step"] = 3
+
+        if not is_active:
+            return None # Fallback to RAG
+
+    # 3. ACTIVE PARCOURS LOGIC
+    
+    # --- RECHARGE FLOW (2, 3, 4, 5) ---
+    if step == 2:
+        numero = validate_numero(message)
+        if not numero:
+            return {"text": MESSAGES["invalid_numero"][lang], "confidence": 1.0}
+        state.update({"numero": numero, "step": 3})
         save_parcours_state(session_id, state)
         return {
             "text": MESSAGES["ask_pass"][lang],
             "quick_replies": PASS_QUICK_REPLIES,
             "actions": [
-                {"type": "SET_FIELDS", "data": {"num": numero, "step": 2}},
+                {"type": "SET_FIELDS", "data": {"num": numero}},
+                {"type": "NAVIGATE", "data": {"target": "Pass"}}
             ],
             "confidence": 1.0,
-            "sources": ["Parcours"],
         }
 
-    # --- STEP 3 : Waiting for pass ---
     if step == 3:
         pass_data = validate_pass(message)
         if not pass_data:
-            return {
-                "text": MESSAGES["invalid_pass"][lang],
-                "quick_replies": PASS_QUICK_REPLIES,
-                "actions": [],
-                "confidence": 1.0,
-                "sources": ["Parcours"],
-            }
-        state["pass_code"] = pass_data["code"]
-        state["pass_label"] = pass_data["label"]
-        state["step"] = 4
+            return {"text": MESSAGES["invalid_pass"][lang], "quick_replies": PASS_QUICK_REPLIES, "confidence": 1.0}
+        state.update({"pass_code": pass_data["code"], "pass_label": pass_data["label"], "step": 4})
         save_parcours_state(session_id, state)
         return {
             "text": MESSAGES["ask_montant"][lang],
             "quick_replies": MONTANT_QUICK_REPLIES,
             "actions": [
-                {"type": "SET_FIELDS", "data": {"pass": pass_data["code"], "step": 3}},
+                {"type": "SET_FIELDS", "data": {"pass": pass_data["code"]}},
+                {"type": "NAVIGATE", "data": {"target": "Montant"}}
             ],
             "confidence": 1.0,
-            "sources": ["Parcours"],
         }
 
-    # --- STEP 4 : Waiting for montant ---
     if step == 4:
         montant = validate_montant(message)
         if not montant:
-            return {
-                "text": MESSAGES["invalid_montant"][lang],
-                "quick_replies": MONTANT_QUICK_REPLIES,
-                "actions": [],
-                "confidence": 1.0,
-                "sources": ["Parcours"],
-            }
-        state["montant"] = montant
-        state["step"] = 5
+            return {"text": MESSAGES["invalid_montant"][lang], "quick_replies": MONTANT_QUICK_REPLIES, "confidence": 1.0}
+        state.update({"montant": montant, "step": 5})
         save_parcours_state(session_id, state)
         return {
             "text": MESSAGES["ask_payment"][lang],
-            "quick_replies": [],
             "actions": [
-                {"type": "SET_FIELDS", "data": {"montant": montant, "step": 5}},
-                {"type": "NAVIGATE", "data": {"target": "Paiement"}},
+                {"type": "SET_FIELDS", "data": {"montant": montant}},
+                {"type": "NAVIGATE", "data": {"target": "PaiementRecharge"}}
             ],
             "confidence": 1.0,
-            "sources": ["Parcours"],
         }
 
     # --- STEP 10 : Waiting for Facture Number ---
@@ -583,12 +616,35 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
                 "sources": ["Parcours"],
             }
         
-        # Simulate API check
+        state.update({"numero": numero, "step": 11})
+        save_parcours_state(session_id, state)
+        
+        return {
+            "text": MESSAGES["ask_email_facture"][lang],
+            "quick_replies": [],
+            "actions": [{"type": "SET_FIELDS", "data": {"num": numero}}],
+            "confidence": 1.0,
+            "sources": ["Parcours"],
+        }
+
+    # --- STEP 11 : Waiting for Email ---
+    if step == 11:
+        if "@" not in message or "." not in message:
+             return {
+                "text": MESSAGES["invalid_email"][lang],
+                "quick_replies": [],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+        
+        email = message.strip()
+        numero = state.get("numero")
         facture = call_fake_facture_api(numero)
+        
         state.update({
-            "numero": numero,
+            "email": email,
             "facture_montant": facture["montant_du"],
-            "step": 11
+            "step": 12
         })
         save_parcours_state(session_id, state)
         
@@ -597,25 +653,40 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
                 montant=facture["montant_du"],
                 numero=numero
             ),
-            "quick_replies": [{"label": "Payer maintenant", "value": "payer"}],
+            "quick_replies": [
+                {"label": "Payer maintenant" if lang == "Français" else "Khallas daba", "value": "payer"},
+                {"label": "Annuler" if lang == "Français" else "Blach", "value": "annuler"}
+            ],
             "actions": [
-                {"type": "SET_FIELDS", "data": {"num": numero, "montant": str(facture["montant_du"])}}
+                {"type": "SET_FIELDS", "data": {
+                    "num": numero, 
+                    "email": email, 
+                    "montant": str(facture["montant_du"])
+                }}
             ],
             "confidence": 1.0,
             "sources": ["Parcours"],
         }
 
-    # --- STEP 11 : Waiting for confirmation to go to Payment screen ---
-    if step == 11:
+    # --- STEP 12 : Waiting for confirmation to go to Payment screen ---
+    if step == 12:
         if is_confirm(message) or "payer" in message.lower():
-            state["step"] = 12 # Final waiting for signal
+            state["step"] = 13 # Waiting for transaction final signal
             save_parcours_state(session_id, state)
             return {
                 "text": MESSAGES["ask_payment"][lang],
                 "quick_replies": [],
                 "actions": [
-                    {"type": "NAVIGATE", "data": {"target": "Paiement"}}
+                    {"type": "NAVIGATE", "data": {"target": "PaiementFacture"}}
                 ],
+                "confidence": 1.0,
+                "sources": ["Parcours"],
+            }
+        else:
+            reset_parcours(session_id)
+            return {
+                "text": MESSAGES["cancelled"][lang],
+                "quick_replies": SERVICE_QUICK_REPLIES[lang],
                 "confidence": 1.0,
                 "sources": ["Parcours"],
             }
@@ -653,12 +724,11 @@ def handle_parcours(session_id: str, message: str, language: str) -> dict:
                 "sources": ["Parcours"],
             }
 
-    # Fallback — should never reach here
+    # Fallback
     reset_parcours(session_id)
     return {
         "text": MESSAGES["cancelled"][lang],
-        "quick_replies": [],
-        "actions": [],
+        "quick_replies": SERVICE_QUICK_REPLIES[lang],
         "confidence": 1.0,
         "sources": ["Parcours"],
     }

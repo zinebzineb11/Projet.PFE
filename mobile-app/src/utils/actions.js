@@ -1,18 +1,11 @@
 /**
  * actions.js
  * Handles all chatbot actions received from the backend.
- * Called after every bot message that contains an actions array.
+ * 
+ * Updated to use navigateTo(tab, step) for atomic state changes.
  */
 
-/**
- * Executes a list of actions from the chatbot backend.
- * @param {Array}    actions       - List of action objects from API response
- * @param {Function} setCurrentTab - Function to navigate to a tab
- * @param {Function} setUserData   - Function to pre-fill form fields
- * @param {Function} setCurrentStep- Function to set the form step
- * @param {Function} handleTransaction - Function to trigger payment success
- */
-export function executeActions(actions, setCurrentTab, setUserData, setCurrentStep, handleTransaction) {
+export function executeActions(actions, navigateTo, setUserData, handleTransaction) {
     if (!actions || actions.length === 0) return;
 
     actions.forEach(action => {
@@ -20,35 +13,42 @@ export function executeActions(actions, setCurrentTab, setUserData, setCurrentSt
 
         switch (type) {
 
-            case 'NAVIGATE':
-                // Map target names to app tabs or steps
+            case 'NAVIGATE': {
                 const targetMap = {
-                    'Recharge':    () => { setCurrentTab('Recharge'); setCurrentStep(1); },
-                    'Pass':        () => { setCurrentTab('Recharge'); setCurrentStep(2); },
-                    'Montant':     () => { setCurrentTab('Recharge'); setCurrentStep(3); },
-                    'Paiement':    () => { setCurrentTab('Recharge'); setCurrentStep(5); },
-                    'Facture':     () => setCurrentTab('Facture'),
-                    'Accueil':     () => setCurrentTab('Accueil'),
-                    'Boutique':    () => setCurrentTab('Boutique'),
-                    'Fibre':       () => setCurrentTab('Fibre'),
-                    'Confirmation':() => handleTransaction(),
+                    // ── Recharge parcours ──────────────────────────
+                    'Recharge':         () => navigateTo('Recharge', 1),
+                    'Pass':             () => navigateTo('Recharge', 2),
+                    'Montant':          () => navigateTo('Recharge', 3),
+                    'PaiementRecharge': () => navigateTo('Recharge', 4),
+
+                    // ── Facture parcours ───────────────────────────
+                    'Facture':          () => navigateTo('Facture', 1),
+                    'PaiementFacture':  () => navigateTo('Facture', 2),
+
+                    // ── Common ─────────────────────────────────────
+                    'Accueil':          () => navigateTo('Accueil', 1),
+                    'Boutique':         () => navigateTo('Boutique', 1),
+                    'Fibre':            () => navigateTo('Fibre', 1),
+                    'Confirmation':     () => handleTransaction(),
                 };
                 const navFn = targetMap[data?.target];
-                if (navFn) navFn();
+                if (navFn) {
+                    navFn();
+                } else {
+                    console.warn('[actions.js] Unknown NAVIGATE target:', data?.target);
+                }
                 break;
+            }
 
             case 'SET_FIELDS':
-                // Merge incoming fields with existing form data
+                // Merge incoming fields
                 setUserData(prev => ({
                     ...prev,
-                    ...(data.num     ? { num:     data.num }             : {}),
-                    ...(data.montant ? { montant: String(data.montant) } : {}),
-                    ...(data.pass    ? { pass:    data.pass }            : {}),
-                    ...(data.email   ? { email:   data.email }           : {}),
+                    ...(data.num     !== undefined ? { num:     data.num }             : {}),
+                    ...(data.montant !== undefined ? { montant: String(data.montant) } : {}),
+                    ...(data.pass    !== undefined ? { pass:    data.pass }            : {}),
+                    ...(data.email   !== undefined ? { email:   data.email }           : {}),
                 }));
-                if (data.step !== undefined) {
-                    setCurrentStep(data.step);
-                }
                 break;
 
             case 'CONFIRM_PAYMENT':

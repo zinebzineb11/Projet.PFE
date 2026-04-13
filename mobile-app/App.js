@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   StyleSheet, View, KeyboardAvoidingView, Platform, 
   SafeAreaView, StatusBar, ScrollView, Alert 
@@ -43,6 +43,7 @@ export default function App() {
   // --- APP STATE ---
   const [currentTab, setCurrentTab] = useState('Accueil');
   const [currentStep, setCurrentStep] = useState(1);
+  const skipStepResetRef = useRef(false); // Guard: prevents useEffect from overriding action-driven steps
   const [userData, setUserData] = useState({
     num: '', montant: '', solde: '125.00', internet: '12.5 Go'
   });
@@ -63,7 +64,12 @@ export default function App() {
     checkAuth();
   }, []);
 
+  // Reset step to 1 on manual tab change — but NOT when actions drive navigation
   useEffect(() => {
+    if (skipStepResetRef.current) {
+      skipStepResetRef.current = false; // consume the flag
+      return;
+    }
     setCurrentStep(1);
   }, [currentTab]);
 
@@ -118,7 +124,14 @@ export default function App() {
 
       // Execute all actions from the state machine
       if (actions && actions.length > 0) {
-        executeActions(actions, setCurrentTab, setUserData, setCurrentStep, handleTransaction);
+        console.log('[App.js] Actions reçues:', JSON.stringify(actions));
+        // navigateTo: atomically change tab+step without triggering the step-reset useEffect
+        const navigateTo = (tab, step) => {
+          if (step !== 1) skipStepResetRef.current = true;
+          setCurrentTab(tab);
+          setCurrentStep(step);
+        };
+        executeActions(actions, navigateTo, setUserData, handleTransaction);
       }
 
       if (botText && botText.trim() !== "") {
@@ -184,23 +197,23 @@ export default function App() {
               setCurrentTab={setCurrentTab}
             />
           )}
-          
-          {isChatOpen && <View style={styles.backdrop} />}
-          
-          <ChatAssistant 
-            isChatOpen={isChatOpen}
-            setIsChatOpen={setIsChatOpen}
-            messages={messages}
-            inputText={inputText}
-            setInputText={setInputText}
-            sendMessage={sendMessage}
-            isLoading={isLoading}
-            sendFeedback={sendFeedback}
-          />
         </View>
       </KeyboardAvoidingView>
 
       <NavBar currentTab={currentTab} setCurrentTab={setCurrentTab} />
+
+      {isChatOpen && <View style={styles.backdrop} />}
+      
+      <ChatAssistant 
+        isChatOpen={isChatOpen}
+        setIsChatOpen={setIsChatOpen}
+        messages={messages}
+        inputText={inputText}
+        setInputText={setInputText}
+        sendMessage={sendMessage}
+        isLoading={isLoading}
+        sendFeedback={sendFeedback}
+      />
     </View>
   );
 }
